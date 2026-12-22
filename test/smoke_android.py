@@ -88,7 +88,7 @@ def main(apk):
 
     tap(has('Open file', scroll=True))
     find(picker, 'Android file picker')
-    tap(find(lambda n: picker(n) and 'nepali-text-uni.txt' in label(n), 'saved file in the picker'))
+    tap(find(lambda n: picker(n) and label(n) == 'nepali-text-uni.txt', 'saved file in the picker'))
     has('Loaded nepali-text-uni.txt', scroll=True)
     done.append('Open file reads it back')
 

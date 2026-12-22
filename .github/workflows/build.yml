@@ -174,6 +174,9 @@ jobs:
         run: |
           Start-Process -FilePath (Get-ChildItem files\*-setup.exe).FullName -ArgumentList '/S' -Wait
           $exe = (Get-ChildItem "$env:LOCALAPPDATA\Nepali Font Converter\*.exe" | Where-Object Name -ne 'uninstall.exe').FullName
+          $key = 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name (Split-Path $exe -Leaf) -Value '--remote-debugging-port=9222' | Out-Null
           node test/smoke-windows.mjs $exe
           exit $LASTEXITCODE
       - if: always()
