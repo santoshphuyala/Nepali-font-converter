@@ -44,6 +44,16 @@ test('built-in rule check passes', () => {
   assert.equal(r.pass, r.total);
 });
 
+test('a lone 5 in legacy text is the word छ, not a number', () => {
+  const { run } = load();
+  assert.equal(run("conv('of] /fd|f] 5 . 5. 2082/08/05', 'pre', 'uni')"), 'यो राम्रो छ । छ। 2082/08/05');
+});
+
+test('ँ ं ः after a standalone vowel get their legacy keys', () => {
+  const { run } = load();
+  assert.equal(run("u2p('आँखा अंश आः पाउँछ', 'pre')"), 'cfFvf c+z cfM kfpF5');
+});
+
 test('converts a Word file', async () => {
   const { run } = load({ Blob });
   const docx = await run("buildDocx('g]kfn /fi6« e|d0f', 'Preeti')");
