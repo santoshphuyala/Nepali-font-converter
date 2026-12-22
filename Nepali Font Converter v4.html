@@ -28,6 +28,11 @@ button.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
 label.l{font-size:.8rem;color:var(--mut);display:block;margin:4px 0}
 textarea{width:100%;min-height:150px;resize:vertical;font-size:1.05rem}
 .pre{font-family:Preeti,Kantipur,Himalb,Sagarmatha,Kanchan,"Courier New",monospace}
+.pre.kan{font-family:Kantipur,Preeti,"Courier New",monospace}
+.pre.him{font-family:"FONTASY_ HIMALI_ TT",Preeti,"Courier New",monospace}
+.pre.hmb{font-family:Himalb,Preeti,"Courier New",monospace}
+.pre.sag{font-family:Sagarmatha,Preeti,"Courier New",monospace}
+.pre.kch{font-family:Kanchan,Preeti,"Courier New",monospace}
 #dr{position:fixed;left:0;right:0;bottom:0;max-height:75vh;overflow-y:auto;background:var(--card);border-top:2px solid var(--ac);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));z-index:20;display:none}
 #dr.on{display:block}
 #dr h3{margin:14px 0 4px;font-size:1rem}
@@ -57,7 +62,7 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:14px 0 6px}
 <body>
 <main>
 <h1>Nepali Font Converter</h1>
-<p class="sub">Preeti, Kantipur, Fantasy Himali, Sagarmatha, Kanchan ⇄ Unicode. Upload Word, Excel, PowerPoint or text files: layout, line and page breaks and formatting are kept.</p>
+<p class="sub">Preeti, Kantipur, Fantasy Himali, Himalb, Sagarmatha, Kanchan ⇄ Unicode. Upload Word, Excel, PowerPoint or text files: layout, line and page breaks and formatting are kept.</p>
 
 <div class="card">
  <div class="bar">
@@ -122,7 +127,7 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:14px 0 6px}
  </details>
 </div>
 <div class="card st" style="margin:0">
- Kantipur, Fantasy Himali, Sagarmatha and Kanchan are handled with the Preeti key layout; if a glyph differs in your font, fix the word once and it is remembered. Legacy text displays correctly only if that font is installed. Excel: only the font name of converted cells changes (size, colour, borders, formats, formulas and sheet names stay). PowerPoint: slides, notes, tables, charts and SmartArt text are converted run by run. Text inside pictures, and data inside embedded chart workbooks, cannot be converted. Text files keep every line break and tab. English words: in Word files, runs set in a non-Nepali font (e.g. Times New Roman) are skipped automatically; in pasted text, common English words, acronyms, emails and links are kept, and the EN button next to any word keeps or releases it.
+ Each font has its own key table. Fantasy Himali and Himalb are different fonts: choose the one your text was typed in. If a word still converts wrongly, fix it once and it is remembered. Legacy text displays correctly only if that font is installed. Excel: only the font name of converted cells changes (size, colour, borders, formats, formulas and sheet names stay). PowerPoint: slides, notes, tables, charts and SmartArt text are converted run by run. Text inside pictures, and data inside embedded chart workbooks, cannot be converted. Text files keep every line break and tab. English words: in Word files, runs set in a non-Nepali font (e.g. Times New Roman) are skipped automatically; in pasted text, common English words, acronyms, emails and links are kept, and the EN button next to any word keeps or releases it.
 </div>
 <div id="dr" role="dialog" aria-label="Typing guide"></div>
 <footer>Developed by Santosh Phuyal</footer>
@@ -130,42 +135,90 @@ footer{text-align:center;color:var(--mut);font-size:.85rem;padding:14px 0 6px}
 
 <script>
 const $=id=>document.getElementById(id);
-const NM={pre:'Preeti',kan:'Kantipur',him:'Fantasy Himali',sag:'Sagarmatha',kch:'Kanchan',uni:'Unicode (नेपाली)'};
-const LEG=['pre','kan','him','sag','kch'];
-const FONT={uni:'Mangal',pre:'Preeti',kan:'Kantipur',him:'Himalb',sag:'Sagarmatha',kch:'Kanchan'};
-const P={a:'ब',b:'द',c:'अ',d:'म',e:'भ',f:'ा',g:'न',h:'ज',i:'ष्',j:'व',k:'प',l:'\uE001',m:'फ',n:'ल',o:'य',p:'उ',q:'त्र',r:'च',s:'क',t:'त',u:'ग',v:'ख',w:'ध',x:'ह',y:'थ',z:'श',
+const NM={pre:'Preeti',kan:'Kantipur',him:'Fantasy Himali',hmb:'Himalb',sag:'Sagarmatha',kch:'Kanchan',uni:'Unicode (नेपाली)'};
+const LEG=['pre','kan','him','hmb','sag','kch'];
+/* Font names written into converted files: each is the font's own family name */
+const FONT={uni:'Mangal',pre:'Preeti',kan:'Kantipur',him:'FONTASY_ HIMALI_ TT',hmb:'Himalb',sag:'Sagarmatha',kch:'Kanchan'};
+/* Preeti -> Unicode. \uE000 reph, \uE001 ikar, \uE003 the hook stroke that turns प into फ, भ into झ, उ into ऊ */
+const P={a:'ब',b:'द',c:'अ',d:'म',e:'भ',f:'ा',g:'न',h:'ज',i:'ष्',j:'व',k:'प',l:'\uE001',m:'\uE003',n:'ल',o:'य',p:'उ',q:'त्र',r:'च',s:'क',t:'त',u:'ग',v:'ख',w:'ध',x:'ह',y:'थ',z:'श',
 A:'ब्',B:'द्य',C:'ऋ',D:'म्',E:'भ्',F:'ँ',G:'न्',H:'ज्',I:'क्ष्',J:'व्',K:'प्',L:'ी',M:'ः',N:'ल्',O:'इ',P:'ए',Q:'त्त',R:'च्',S:'क्',T:'त्',U:'ग्',V:'ख्',W:'ध्',X:'ह्',Y:'थ्',Z:'श्',
 '0':'ण्','1':'ज्ञ','2':'द्द','3':'घ','4':'द्ध','5':'छ','6':'ट','7':'ठ','8':'ड','9':'ढ',
 ')':'०','!':'१','@':'२','#':'३','$':'४','%':'५','^':'६','&':'७','*':'८','(':'९',
 '`':'ञ','~':'ञ्','_':')','+':'ं','-':'(','=':'.','|':'्र','\\':'्','[':'ृ',']':'े','{':'\uE000','}':'ै',
-';':'स',':':'स्',"'":'ु','"':'ू','.':'।','/':'र','<':'?','>':'श्र','?':'रु','ª':'ङ','¢':'द्य','£':'घ्','§':'ट्ट','¶':'ठ्ठ','å':'द्व','‰':'झ्','«':'्र','÷':'/','‘':'ु','’':'ु','“':'ू','”':'ू','¿':'रू','Í':'ङ्क','Ë':'ङ्ग','Î':'ङ्ख','Ï':'ङ्घ','Å':'हृ','ˆ':'फ्','¥':'र्','»':'्र','æ':'“','Æ':'”','Ù':';','Ú':':'};
-const C='[\u0915-\u0939]',MT='[\u093E-\u094C\u0901-\u0903]',CL='(?:'+C+'\u094D)*'+C;
-function p2u(w){
- w=w.replace(/^M/,'\uE002').replace(/Qm/g,'क्त').replace(/qm/g,'क्र').replace(/km/g,'फ').replace(/em/g,'झ').replace(/O\{/g,'ई').replace(/pm/g,'ऊ');
- let o='';for(const ch of w)o+=P[ch]??ch;o=o.replace(/\uE002/g,':').replace(/\u094D{2,}/g,'\u094D');
- o=o.replace(/\u094D\u093E/g,'').replace(/\u093E\u0947/g,'\u094B').replace(/\u093E\u0948/g,'\u094C')
-  .replace(/अ\u094B/g,'ओ').replace(/अ\u094C/g,'औ').replace(/अ\u093E/g,'आ').replace(/ए\u0948/g,'ऐ');
- o=o.replace(new RegExp('\uE001('+CL+')','g'),'$1\u093F').replace(/\uE001/g,'');
- o=o.replace(new RegExp('('+CL+MT+'*)\uE000','g'),'र्$1').replace(/\uE000/g,'');
- return o;
+';':'स',':':'स्',"'":'ु','"':'ू','.':'।','/':'र','<':'?','>':'श्र','?':'रु',
+'¡':'ज्ञ्','¢':'द्घ','£':'घ्','¥':'र्\u200D','§':'ट्ट','ª':'ङ','«':'्र','°':'ड्ढ','±':'+','´':'झ','¶':'ठ्ठ','»':'्र','¿':'रू',
+'Å':'हृ','Æ':'”','Ë':'ङ्ग','Ì':'न्न','Í':'ङ्क','Î':'ङ्ख','Ï':'ङ्घ','Ò':'¨','Ö':'=','Ø':'्य','Ù':';','Ú':'’','Û':'!','Ü':'%','Ý':'ट्ठ','Þ':'़','ß':'द्म',
+'å':'द्व','æ':'“','ç':'ॐ','÷':'/','ˆ':'फ्','˜':'ऽ','„':'ध्र','•':'ड्ड','…':'‘','‰':'झ्','‹':'ङ्घ','›':'द्र',
+/* ‘ is a candra in the font. ’ “ ” have no Preeti glyph: they are Word "smart quotes" of the ' and " keys */
+'‘':'ॅ','’':'ु','“':'ू','”':'ू'};
+/* Where the other fonts' glyphs differ from Preeti (checked against the TTF files). Kanchan matches Preeti. */
+const DIF={
+kan:{F:'ा',X:'हृ','¤':'झ्','¨':'ङ्ग','©':'र','¬':'…','®':'र','µ':'र','º':'फ्','Â':'र','È':'ष','Î':'फ्','Ï':'फ्','Ô':'क्ष','ø':'य्','ı':'द्र','Œ':'त्त्','œ':'त्र्','˘':'श्','˚':'फ','Σ':'झ्','π':'!','“':'ँ','†':'!','›':'ऽ','™':'र','∂':'र','∆':'झ्','∕':'र','√':'झ्','∞':'%','≈':'ह्','≠':'=','≤':';','≥':'़','◊':'ङ्ख','\uF000':'फ्','\uF002':'ट्ठ'},
+him:{'!':'ज्ञ','@':'द्द','#':'घ','$':'द्ध','%':'छ','^':'ट','&':'ठ','*':'ड','(':'ढ',')':'ण्','0':'०','1':'१','2':'२','3':'३','4':'४','5':'५','6':'६','7':'७','8':'८','9':'९',F:'ा',X:'हृ','¤':'ँ','®':'+','°':'ङ्क','»':'…','Ñ':'ङ','Ò':'ू','Ô':'क्ष','Ù':'ह','Ú':'ु','é':'ङ्ग','í':'ष','ø':'य्','ú':'ू','…':'…','‘':'ु'},
+hmb:{F:'ा',X:'हृ','¬':'ु','°':'ङ्क','·':'ङ्ग','»':'…','È':'ष','Ê':'त्र्','Í':'क्त','Ò':'ू','Ô':'क्ष','Ù':'ह','ø':'य्','ı':'द्र','Œ':'त्त्','œ':'त्र्','˚':'फ','π':'ऊ','‘':'‘','’':'’','“':'ँ','†':'त्र','…':'…','∕':'!','∙':'ङ्ग','∞':'%','∫':'द्भ','≈':'ह्','≠':'=','≤':';','≥':'़','\uF000':'फ्'},
+sag:{X:'हृ','\x81':'(','¤':'!','¬':'ु','®':'र','°':'ङ्क','µ':'झ','·':'ङ्ग','¸':'ड्ड','»':'…','Å':'फ','Ç':'फ्','È':'ष','É':'स','Ò':'ू','Ô':'क्ष','Ù':'ह','Þ':'ह्','è':'द्भ','ø':'य्','ı':'द्र','Œ':'त्त्','œ':'त्र्','Š':'\uE000','ƒ':'द्र','ˆ':'ृ','˚':'फ','‘':'‘','’':'’','‚':')','“':'ँ','„':'्','†':';','‡':'े','…':'…','‹':'ै','∏':'ऊ','∕':'!','∙':'ङ्ग','∞':'%','∫':'द्भ','≈':'ह्','≠':'=','≤':';','≥':'़','\uF000':'फ्'},
+kch:{}};
+const MAP={pre:P};for(const k in DIF)MAP[k]={...P,...DIF[k]};
+/* consonant (+nukta), consonant cluster, vowel/nasal signs */
+const C='[\\u0915-\\u0939\\uE004]\\u093C?',MT='[\\u093E-\\u094C\\u0901-\\u0903]',CL='(?:'+C+'\\u094D\\u200D?)*'+C;
+/* symbol fonts (Fantasy Himali) may store a key byte as U+F0xx */
+const unsym=s=>s.replace(/[\uF020-\uF0FF]/g,c=>new TextDecoder('windows-1252').decode(new Uint8Array([c.charCodeAt(0)&255])));
+const HOOK={'प':'फ','भ':'झ','उ':'ऊ','त्र':'क्र','त्त':'क्त'};
+function p2u(w,f='pre'){
+ const M=MAP[f]||P;
+ w=unsym(w).replace(/^M/,'\uE002').replace(/O\{/g,'ई');
+ let o='';for(const ch of w)o+=M[ch]??ch;
+ return o.replace(/\uE002/g,':')
+  .replace(/(त्र|त्त|[पभउ])((?:्र|[\u093C\u093E-\u094D\u0901-\u0903\uE000])*)\uE003/g,(m,b,k)=>HOOK[b]+k).replace(/\uE003/g,'फ')
+  .replace(/\u094D{2,}/g,'\u094D').replace(/\u200D(?![\u0915-\u0939\uE001])/g,'')
+  .replace(/\u094D([\u0947\u0948]?)\u093E/g,'$1') /* half letter + ा = full letter */
+  .replace(new RegExp('\\uE001('+CL+')','g'),'$1\u093F').replace(/\uE001/g,'')
+  .replace(/([\u093E-\u094C\u0901-\u0903]+)(\u094Dर)/g,'$2$1') /* ्र typed after a vowel sign */
+  .replace(new RegExp('\\u094D([\\u093E-\\u094C\\u0901\\u0902]+)('+CL+')','g'),'\u094D$2$1') /* sign typed after a half letter */
+  .replace(new RegExp('('+CL+MT+'*)\\uE000','g'),'र्$1').replace(/\uE000/g,'')
+  .replace(/([\u0901-\u0903]+)([\u093E-\u094C]+)/g,'$2$1') /* ं ँ ः go after the vowel sign */
+  .replace(/\u0947\u093E|\u093E\u0947/g,'\u094B').replace(/\u0948\u093E|\u093E\u0948/g,'\u094C').replace(/\u0945\u093E|\u093E\u0945/g,'\u0949')
+  .replace(/अ\u094B/g,'ओ').replace(/अ\u094C/g,'औ').replace(/अ\u093E/g,'आ').replace(/अ\u0949/g,'ऑ').replace(/ए[\u0947\u0948]/g,'ऐ')
+  .replace(/(^|[^।])।।(?!।)/g,'$1॥');
 }
-/* Unicode -> Preeti */
-const PF={क:'s',ख:'v',ग:'u',घ:'3',ङ:'ª',च:'r',छ:'5',ज:'h',झ:'em',ञ:'`',ट:'6',ठ:'7',ड:'8',ढ:'9',ण:'0f',त:'t',थ:'y',द:'b',ध:'w',न:'g',प:'k',फ:'m',ब:'a',भ:'e',म:'d',य:'o',र:'/',ल:'n',व:'j',श:'z',ष:'if',स:';',ह:'x'};
-const PH={क:'S',ख:'V',ग:'U',घ:'£',च:'R',ज:'H',झ:'‰',ञ:'~',ण:'0',त:'T',थ:'Y',ध:'W',न:'G',प:'K',ब:'A',भ:'E',म:'D',ल:'N',व:'J',श:'Z',ष:'i',स:':',ह:'X'};
-const CJ=[['क्ष','If','I'],['ज्ञ','1',''],['त्र','q',''],['श्र','>',''],['त्त','Q',''],['द्य','B',''],['द्द','2',''],['द्ध','4',''],['द्व','å',''],['ट्ट','§',''],['ठ्ठ','¶','']];
-const IV={अ:'c',आ:'cf',इ:'O',ई:'O{',उ:'p',ऊ:'pm',ऋ:'C',ए:'P',ऐ:'P}',ओ:'cf]',औ:'cf}'};
-const PN={'०':')','१':'!','२':'@','३':'#','४':'$','५':'%','६':'^','७':'&','८':'*','९':'(','।':'.','.':'=','(':'-',')':'_','?':'<',':':'M'};
-const MP={'\u093E':'f','\u0940':'L','\u0941':"'",'\u0942':'"','\u0943':'[','\u0947':']','\u0948':'}','\u094B':'f]','\u094C':'f}','\u0902':'+','\u0901':'F','\u0903':'M'};
-const UR=new RegExp('(र्)?((?:'+C+'\u094D)*'+C+')('+MT+'*)(\u094D)?|([\u0904-\u0914])|([०-९।.()?:])','g');
-function u2p(s){return s.replace(UR,(m,rf,cl,mt,hal,iv,pn)=>{
- if(iv)return IV[iv]??iv;if(pn)return PN[pn];
+/* Unicode -> Preeti keys; the other fonts override below */
+const PF={क:'s',ख:'v',ग:'u',घ:'3',ङ:'ª',च:'r',छ:'5',ज:'h',झ:'em',ञ:'`',ट:'6',ठ:'7',ड:'8',ढ:'9',ण:'0f',त:'t',थ:'y',द:'b',ध:'w',न:'g',प:'k',फ:'km',ब:'a',भ:'e',म:'d',य:'o',र:'/',ल:'n',व:'j',श:'z',ष:'if',स:';',ह:'x','\uE004':'¥'};
+const PH={क:'S',ख:'V',ग:'U',घ:'£',च:'R',ज:'H',झ:'‰',ञ:'~',ण:'0',त:'T',थ:'Y',ध:'W',न:'G',प:'K',फ:'ˆ',ब:'A',भ:'E',म:'D',ल:'N',व:'J',श:'Z',ष:'i',स:':',ह:'X','\uE004':'¥'};
+const CJ=[['क्ष','If','I'],['ज्ञ','1',''],['त्र','q',''],['श्र','>',''],['त्त','Q','TT'],['द्य','B',''],['द्द','2',''],['द्ध','4',''],['द्व','å',''],['ट्ट','§',''],['ठ्ठ','¶','']];
+const IV={अ:'c',आ:'cf',इ:'O',ई:'O{',उ:'p',ऊ:'pm',ऋ:'C',ए:'P',ऐ:'P]',ओ:'cf]',औ:'cf}',ऍ:'P‘',ऑ:'cf‘'};
+const PN={'०':')','१':'!','२':'@','३':'#','४':'$','५':'%','६':'^','७':'&','८':'*','९':'(','।':'.','॥':'..','.':'=','(':'-',')':'_','?':'<',':':'M',
+'!':'Û','%':'Ü',';':'Ù','+':'±','=':'Ö','/':'÷','-':'–',"'":'Ú','‘':'…','’':'Ú','“':'æ','”':'Æ','…':'===','ॐ':'ç','ऽ':'˜','॰':'=','़':'Þ'};
+const MP={'\u093E':'f','\u0940':'L','\u0941':"'",'\u0942':'"','\u0943':'[','\u0947':']','\u0948':'}','\u094B':'f]','\u094C':'f}','\u0902':'+','\u0901':'F','\u0903':'M','\u0945':'‘','\u0949':'f‘'};
+/* f full consonant, h half, j conjuncts, v vowels, n digits and punctuation, m vowel signs. undefined = no such glyph in that font */
+const UOV={
+kan:{h:{फ:'º',ह:'≈'},n:{'!':'†','%':'∞',';':'≤','=':'≠','…':'¬','़':'≥'},m:{'\u0901':'“'}},
+him:{f:{घ:'#',छ:'%',ट:'^',ठ:'&',ड:'*',ढ:'(',ण:')f'},h:{झ:'Em',ण:')',फ:undefined,ह:undefined},j:{'ज्ञ':'!','द्द':'@','द्ध':'$'},v:{ऍ:undefined,ऑ:undefined},
+ n:{'०':'0','१':'1','२':'2','३':'3','४':'4','५':'5','६':'6','७':'7','८':'8','९':'9','+':'®','…':'»','!':undefined,'%':undefined,';':undefined,'=':undefined,'-':undefined,"'":undefined,'‘':undefined,'’':undefined,'ऽ':undefined,'़':undefined},
+ m:{'\u0901':'¤','\u0945':undefined,'\u0949':undefined}},
+hmb:{h:{फ:undefined,ह:'≈'},v:{ऍ:undefined,ऑ:undefined},n:{'!':'∕','%':'∞',';':'≤','=':'≠',"'":'’','‘':'‘','’':'’','…':'…','ऽ':undefined,'़':'≥'},m:{'\u0901':'“','\u0945':undefined,'\u0949':undefined}},
+sag:{h:{फ:'Ç',ह:'Þ'},v:{ऍ:undefined,ऑ:undefined},n:{'!':'¤',';':'†','=':'≠',"'":'’','‘':'‘','’':'’','…':'…','ऽ':undefined,'़':'≥'},m:{'\u0945':undefined,'\u0949':undefined}},
+kch:{j:{'ठ्ठ':'7\\7'}}}; /* ¶ is blank in Kanchan */
+const U2P={};for(const k of LEG){const o=UOV[k]||{};U2P[k]={f:{...PF,...o.f},h:{...PH,...o.h},j:CJ.map(x=>o.j&&o.j[x[0]]?[x[0],o.j[x[0]],x[2]]:x),v:{...IV,...o.v},n:{...PN,...o.n},m:{...MP,...o.m}}}
+const UR=new RegExp('(र्)?((?:'+C+'\\u094D)*'+C+')('+MT+'*)(\\u094D)?|([\\u0904-\\u0914])|([०-९।॥.()?:!%;+=/\\-\'"‘’“”…ॐऽ॰])','g');
+function u2p(s,t='pre'){
+ const T=U2P[t]||U2P.pre;
+ s=s.replace(/[\u0958-\u095F]/g,c=>c.normalize('NFD')).replace(/र्\u200D/g,'\uE004्'); /* eyelash र् */
+ return s.replace(UR,(m,rf,cl,mt,hal,iv,pn,at)=>{
+ if(iv)return T.v[iv]??iv;
+ if(pn==='"')return T.n[at&&!/[\s([{]/.test(s[at-1])?'”':'“']??pn;
+ if(pn)return T.n[pn]??pn;
  const parts=[];let i=0;
- while(i<cl.length){const j=CJ.find(x=>cl.startsWith(x[0],i));
-  if(j){parts.push([j[1],j[2]]);i+=j[0].length}else{const c=cl[i++];parts.push([PF[c]||c,PH[c]||''])}
-  if(cl[i]==='\u094D'){i++;if(cl[i]==='र'){const p=parts[parts.length-1];p[0]+='|';p[1]=p[0]+'\\';i++;if(cl[i]==='\u094D')i++}}}
- let out='';parts.forEach((p,k)=>{out+=(k===parts.length-1&&!hal)?p[0]:(p[1]||p[0]+'\\')});
- let pre='',post='';for(const ch of mt){if(ch==='\u093F')pre='l';else post+=MP[ch]||''}
- if(cl==='र'&&mt==='\u0941'&&!hal)return '?'+(rf?'{':'');if(cl==='र'&&mt==='\u0942'&&!hal)return '¿'+(rf?'{':'');return pre+out+post+(rf?'{':'');});}
+ while(i<cl.length){const j=T.j.find(x=>cl.startsWith(x[0],i));
+  if(j){parts.push([j[1],j[2]]);i+=j[0].length}else{const c=cl[i++];parts.push([T.f[c]||c,T.h[c]||'',c])}
+  const p=parts[parts.length-1];
+  if(cl[i]==='\u093C'){i++;const nk=T.n['़']??'़';p[0]+=nk;if(p[1])p[1]+=nk}
+  if(cl[i]==='\u094D'){i++;if(cl[i]==='र'){p[0]+=/[छटठडढ]/.test(p[2])?'«':'|';p[1]=p[0]+'\\';i++;if(cl[i]==='\u094D')i++}}}
+ let out='';parts.forEach((p,k)=>{out+=k<parts.length-1?(p[1]||p[0]+'\\'):hal?p[0]+'\\':p[0]});
+ const signs=x=>[...x].map(ch=>T.m[ch]??ch).join(''),reph=rf?'{':'';
+ if(cl==='र'&&!hal&&/^[\u0941\u0942]/.test(mt)&&!mt.includes('\u093F'))return (mt[0]==='\u0941'?'?':'¿')+signs(mt.slice(1))+reph;
+ return (mt.includes('\u093F')?'l':'')+out+signs(mt.replace(/\u093F/g,''))+reph;
+ }).replace(/[\u200C\u200D]/g,'');
+}
 /* pipeline + fixes */
 const NL=k=>LEG.includes(k)?'leg':k;
 const fk=(f,t,w)=>NL(f)+'>'+NL(t)+'|'+w;
@@ -176,8 +229,8 @@ const saveFx=()=>{try{localStorage.setItem('npfix',JSON.stringify(fx));localStor
 const isNum=w=>/^[\(\[]?[0-9]+(?:[.,\/:\-\u2013][0-9]+)*[%\)\]]?[.,;:]?$/.test(w);
 const toDev=w=>w.replace(/[0-9]/g,d=>'\u0966\u0967\u0968\u0969\u096a\u096b\u096c\u096d\u096e\u096f'[d]);
 const toLat=w=>w.replace(/[\u0966-\u096f]/g,d=>d.charCodeAt(0)-2406);
-function toUni(w,f){return f==='uni'?w:p2u(w)}
-function fromUni(w,t){return t==='uni'?w:u2p(w)}
+function toUni(w,f){return f==='uni'?w:p2u(w,f)}
+function fromUni(w,t){return t==='uni'?w:u2p(w,t)}
 function auto(w,f,t){return f===t?w:fromUni(toUni(w,f),t)}
 const ENG=new Set('the and for are but not you all any can had her was one our out day get has him his how man new now old see two way who boy did its let put say she too use with from have this that will your they been were what when which their there about would these other into than then them some time very just also more only over such most made like well back after first work year even good must much many each both same here says used need part case line high long make know take come could should shall those where while under again great state small large point place right group order number system company people world water house school city country office report letter email mail phone mobile page file form date name list item data info text type test copy print save open close help send input output user admin login password online website internet service program project class free paid total bank account amount price rate cost sale loan fund board team head manager director officer staff public private general national local central village district province ward road street market hospital college university education health science computer software hardware design power energy electricity authority limited ltd pvt note please thank thanks dear sir madam regards yours sincerely subject reference attached below above following january february march april june july august september october november december monday tuesday wednesday thursday friday saturday sunday baisakh baishakh jestha jeth asar ashar shrawan saun bhadra bhadau ashwin ashoj kartik mangsir poush magh falgun chaitra'.split(' '));
 function isEng(w){
@@ -188,8 +241,9 @@ function isEng(w){
 }
 function convTok0(w,f,t){const k=fk(f,t,w);if(fx[k]!==undefined)return fx[k];
  if(f!==t){const nm=$('num').value;
-  if(isNum(w)&&(LEG.includes(f)||f==='uni'))return nm==='dev'?toDev(w):w;
-  if(LEG.includes(f)&&/^[!@#$%^&*()]+(?:[-\u00f7\/.][!@#$%^&*()]+)+$/.test(w)){const o=w.replace(/[!@#$%^&*()]/g,c=>P[c]).replace(/\u00f7/g,'/');return nm==='lat'&&t==='uni'?toLat(o):o}
+  const latin=LEG.includes(f)&&f!=='him'; /* fonts whose number keys are not Nepali digits */
+  if(isNum(w)&&(latin||f==='uni'))return nm==='dev'?fromUni(toDev(w),t):w;
+  if(latin&&/^[!@#$%^&*()]+(?:[-\u00f7\/.][!@#$%^&*()]+)+$/.test(w)){const o=w.replace(/[!@#$%^&*()]/g,c=>P[c]).replace(/\u00f7/g,'/');return nm==='lat'&&t==='uni'?toLat(o):fromUni(o,t)}
   if(LEG.includes(f)&&isEng(w))return w;
   if(f==='uni'&&!/[\u0900-\u097F]/.test(w)&&/[A-Za-z]/.test(w))return w;
   const o=auto(w,f,t);return nm==='lat'&&t==='uni'?toLat(o):o}
@@ -201,7 +255,7 @@ let docBuf=null,docName='';
 const fromS=$('from'),toS=$('to');
 for(const k in NM){fromS.add(new Option(NM[k],k));toS.add(new Option(NM[k],k))}
 fromS.value='pre';toS.value='uni';
-const cls=k=>LEG.includes(k)?'pre':'dev';
+const cls=k=>LEG.includes(k)?'pre '+k:'dev';
 function run(words=true){
  const f=fromS.value,t=toS.value;
  $('in').className=cls(f);$('out').className=cls(t);
@@ -808,16 +862,16 @@ function buildGuide(){
  const dig='०१२३४५६७८९'.split('');
  dr.innerHTML='<div class="bar"><b style="flex:1">Typing guide \u2013 Preeti key</b><button id="drx">Close</button></div>'+
  '<p class="st">Tap any box to add its key to the input (From style).</p>'+
- '<h3>Quick tips</h3><ul><li>Capital letters in Preeti are half letters: <code>S</code> = क्, <code>G</code> = न्. Half letter + <code>f</code> makes the full letter again.</li><li><code>l</code> (ि) is typed BEFORE the letter: <code>lstfa</code> = किताब.</li><li><code>{</code> (reph) is typed AFTER the letter it sits on: <code>wd{</code> = धर्म.</li><li><code>|</code> = ्र (ra-kar), <code>\\</code> = halant, <code>]</code> = े, <code>f]</code> = ो, <code>}</code> = ै, <code>f}</code> = ौ, <code>+</code> = ं, <code>F</code> = ँ.</li><li>Kantipur, Himali, Sagarmatha and Kanchan use the same key positions.</li></ul>'+
+ '<h3>Quick tips</h3><ul><li>Capital letters in Preeti are half letters: <code>S</code> = क्, <code>G</code> = न्. Half letter + <code>f</code> makes the full letter again.</li><li><code>l</code> (ि) is typed BEFORE the letter: <code>lstfa</code> = किताब.</li><li><code>{</code> (reph) is typed AFTER the letter it sits on: <code>wd{</code> = धर्म.</li><li><code>|</code> = ्र (ra-kar), <code>\\</code> = halant, <code>]</code> = े, <code>f]</code> = ो, <code>}</code> = ै, <code>f}</code> = ौ, <code>+</code> = ं, <code>F</code> = ँ.</li><li>This guide shows Preeti keys. Other fonts differ in places (Fantasy Himali even puts Nepali digits on the number keys); tapping a box types the key for your selected From font.</li></ul>'+
  sec('Vowels',vow,'v')+sec('Matras (shown on क)',mat,'m')+sec('Consonants',cons,'c')+sec('Half letters (with halant)',cons.filter(c=>PH[c]||c==='ङ'||c==='र'),'h')+sec('Conjuncts',conj,'j')+sec('Digits',dig,'d')+
  '<h3>Practice words</h3><div class="g">'+['नमस्ते','नेपाल','किताब','धर्म','क्षेत्र','विद्यालय','आमा','पत्रिका'].map(w=>'<div class="k" data-u="'+w+'"><b class="dev">'+w+'</b><span><code>'+esc(u2p(w))+'</code></span></div>').join('')+'</div>';
  dr.querySelectorAll('.k').forEach(k=>k.onclick=()=>{const u=k.dataset.u;
-  $('in').value+=fromS.value==='uni'?u:u2p(u);docBuf=null;run()});
+  $('in').value+=fromS.value==='uni'?u:u2p(u,fromS.value);docBuf=null;run()});
  $('drx').onclick=()=>dr.classList.remove('on');
 }
 $('guide').onclick=()=>{const dr=$('dr');if(!dr.innerHTML)buildGuide();dr.classList.toggle('on')};
 /* ===== Quality tools: font auto-detect, suspicious words, spelling, rule check, report ===== */
-const FAM=[['pre',/preeti/i],['kan',/kantipur/i],['him',/himal|fantasy|fontasy/i],['sag',/sagarmatha/i],['kch',/kanchan/i],['uni',/mangal|nirmala|devanagari|kokila|aparajita|utsaah|sakal|samanata|lohit|annapurna|mukta|\bhind\b|arial unicode/i]];
+const FAM=[['pre',/preeti/i],['kan',/kantipur/i],['hmb',/himalb|himallbold/i],['sag',/sagarmatha|himalli/i],['him',/fantasy|fontasy[ _]+himali[ _]+tt|bikrant himali|himalaya tt/i],['hmb',/himal|fontasy/i],['kch',/kanchan/i],['uni',/mangal|nirmala|devanagari|kokila|aparajita|utsaah|sakal|samanata|lohit|annapurna|mukta|\bhind\b|arial unicode/i]];
 const famOf=n=>{for(const [k,re] of FAM)if(re.test(n||''))return k;return ''};
 const addW=(m,k,n)=>{if(k&&n>0)m.set(k,(m.get(k)||0)+n)};
 /* Devanagari text always counts as Unicode; Latin text counts as the legacy family of its font */
@@ -871,7 +925,7 @@ async function detectFonts(buf,ext){
    }
   }
  }
- const nep=['pre','kan','him','sag','kch','uni'].map(k=>[k,m.get(k)||0]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+ const nep=[...LEG,'uni'].map(k=>[k,m.get(k)||0]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
  const sum=nep.reduce((a,x)=>a+x[1],0);
  return nep.length?{key:nep[0][0],pct:Math.round(100*nep[0][1]/sum),second:nep[1]?[nep[1][0],Math.round(100*nep[1][1]/sum)]:null,generic}:{key:''};
 }
@@ -907,8 +961,13 @@ const OK_HAL=/(?:त्|[वम]ान्)$/;
 function analyze(src,out,f,t){
  const fl=[];if(f===t)return fl;
  if(LEG.includes(f)){
-  const bad=[...new Set([...src].filter(ch=>ch.charCodeAt(0)>127&&!P[ch]&&!/[\u0900-\u097F\u2013\u2014\u2026\u2022\u00A0\u00B0\u00A9]/.test(ch)))];
+  const bad=[...new Set([...unsym(src)].filter(ch=>ch.charCodeAt(0)>127&&!MAP[f][ch]&&!/[\u0900-\u097F\u2013\u2014\u2026\u2022\u00A0\u00B0\u00A9]/.test(ch)))];
   if(bad.length)fl.push({k:'err',m:'Unknown font glyph '+bad.join(' ')+' was not converted'});
+ }
+ const kept=f==='uni'?!DEVN.test(src)&&/[A-Za-z]/.test(src):isEng(src);
+ if(LEG.includes(t)&&!kept){
+  const no=[...new Set(toUni(src,f))].filter(c=>c in U2P[t].n&&U2P[t].n[c]===undefined);
+  if(no.length)fl.push({k:'err',m:NM[t]+' has no key for '+no.join(' ')});
  }
  if(out===src)return fl;
  if(t==='uni'){
@@ -1117,19 +1176,34 @@ b'Mv दुःख
 s]Gb| केन्द्र
 /fi6« राष्ट्र`.split('\n').map(l=>l.split(' '));
 const RT='निश्चित विकास विश्व शिक्षक अतिथि स्थिति परिस्थिति विद्यार्थी विज्ञान अधिकारी नियमित पहिचान महिला क्रियाकलाप अनिश्चित विश्वास सिद्धान्त कार्यक्रम कार्यालय निर्माण पूर्वाधार अन्तर्राष्ट्रिय राष्ट्रपति आर्थिक संविधान क्षमता क्षेत्र ज्ञान कृतज्ञता विज्ञापन उद्योग विद्यालयमा उद्देश्य सिद्ध बुद्ध द्वन्द्व विद्वान् आश्चर्य श्रीमान् श्रीमती अङ्क शङ्का मङ्गलबार गङ्गा सङ्कट पञ्चम पञ्चायत चञ्चल जञ्जाल दण्ड खण्ड घण्टा पण्डा सम्मान सम्मेलन अन्ततः सम्बन्ध संविधानसभा औषधी कैदाली चाँदनी गाउँ ठाउँ हाँसो उल्लेख कल्याण व्यवस्था व्यक्तिगत तत्पश्चात् सम्पत्ति उत्कृष्ट प्रशासन प्रकृति प्रतिवेदन प्रभावकारी प्रयोजन प्रश्नावली प्रथम प्रमाणपत्र प्रतिभा प्रतिष्ठान प्रसिद्ध प्रारम्भ प्रार्थना प्रश्नोत्तर ब्रह्माण्ड चिह्न संकल्पना र्कका क्र क्रम क्रा फ फल झ झा ऊ धर्म निर्णय नेपाल फ् र् फ्ल ङ्गा ट्र औज मान्छ प्रमाण किताब उपरोक्त भुक्तानीको :टेलीफोन दुःख केन्द्र राष्ट्र'.split(' ');
+/* checks for font differences and typing order: font, typed, expected */
+const FT=String.raw`pre k¥of] पर्‍यो
+pre Km फ्
+pre e]m झे
+pre q'm क्रु
+pre pFm ऊँ
+pre a'°f बुड्ढा
+kan sFd काम
+kan s“ कँ
+him g]kfn नेपाल
+him !fg ज्ञान
+him 2082 २०८२
+hmb sFd काम
+hmb eÍ भक्त
+sag a|Þd ब्रह्म`.split('\n').map(l=>l.split(' '));
 function runRuleCheck(){
- const fails=[],ov=[],rtf=[];let pass=0,rt=0;
- for(const [p,e] of TESTS){const g=p2u(p);if(g===e){pass++;const c=conv(p,'pre','uni');if(c!==e)ov.push([p,c,e])}else fails.push([p,g,e])}
- for(const w of RT){const b=p2u(u2p(w));if(b===w)rt++;else rtf.push([u2p(w),b,w])}
- return{pass,total:TESTS.length,fails,ov,rt,rtTotal:RT.length,rtf};
+ const fails=[],ov=[],rtf=[],all=[...TESTS.map(x=>['pre',...x]),...FT];let pass=0,rt=0;
+ for(const [f,p,e] of all){const g=p2u(p,f);if(g===e){pass++;const c=conv(p,f,'uni');if(c!==e)ov.push([p,c,e])}else fails.push([NM[f]+': '+p,g,e])}
+ for(const f of LEG)for(const w of RT){const o=u2p(w,f),b=p2u(o,f);if(b===w)rt++;else rtf.push([NM[f]+': '+o,b,w])}
+ return{pass,total:all.length,fails,ov,rt,rtTotal:RT.length*LEG.length,rtf};
 }
 function showRuleCheck(){
  const r=runRuleCheck(),bad=r.fails.length+r.rtf.length,box=$('rcout');
  $('rulechk').textContent=(bad?'✗ ':'✓ ')+r.pass+' of '+r.total+' built-in conversion tests passed, '+r.rt+' of '+r.rtTotal+' round-trips (Unicode → font → Unicode) matched'+(r.ov.length?'; '+r.ov.length+' test word(s) are changed by your saved fixes or rules.':'.');
  let h='';
  const tbl=(title,rows,cols)=>{if(!rows.length)return '';let s='<h4 style="margin:10px 0 4px">'+title+'</h4><div style="overflow-x:auto"><table class="rp"><thead><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>';for(const x of rows)s+='<tr><td class="pre">'+esc(x[0])+'</td><td class="dev">'+esc(x[1])+'</td><td class="dev">'+esc(x[2])+'</td></tr>';return s+'</tbody></table></div>'};
- h+=tbl('Failed conversions',r.fails,['Preeti typed','Got','Expected']);
- h+=tbl('Failed round-trips',r.rtf,['Preeti produced','Back to Unicode','Original']);
+ h+=tbl('Failed conversions',r.fails,['Typed','Got','Expected']);
+ h+=tbl('Failed round-trips',r.rtf,['Font text produced','Back to Unicode','Original']);
  h+=tbl('Changed by your saved fixes or rules (the built-in rule is correct)',r.ov,['Preeti typed','You get','Built-in result']);
  box.innerHTML=h;
 }
