@@ -27,9 +27,9 @@ npm run desktop:build    # build the Windows installer (on Windows)
 
 ## Signing the Android app (do this before sharing the APK)
 
-Without a signing key the workflow builds a **debug** APK. Its key changes on every build, so a new
-version cannot be installed over an old one. Create your own key once and keep it safe: losing it has
-the same effect.
+Without your own key the workflow signs the APK with a temporary one (the file name ends in `-test`).
+That key changes on every build, so a new version cannot be installed over an old one. Create your own
+key once and keep it safe: losing it has the same effect.
 
 ```sh
 keytool -genkeypair -v -keystore release.keystore -alias nepali -keyalg RSA -keysize 2048 -validity 10000

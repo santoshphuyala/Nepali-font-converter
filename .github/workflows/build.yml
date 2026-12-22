@@ -61,17 +61,18 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           name="Nepali-Font-Converter-$(node -p 'require("./package.json").version')"
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
           if [ -n "$KEYSTORE_BASE64" ]; then
-            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
             echo "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
-            variant=release
           else
-            echo "::warning::No signing key is set up (see README), so this APK is a debug build."
-            variant=debug
-            name="$name-debug"
+            echo "::warning::No signing key is set up (see README). This APK is signed with a temporary key, so a later version cannot be installed over it."
+            export ANDROID_KEYSTORE_PASSWORD=temporary ANDROID_KEY_ALIAS=temporary ANDROID_KEY_PASSWORD=temporary
+            keytool -genkeypair -keystore "$ANDROID_KEYSTORE_FILE" -storepass temporary -alias temporary \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname CN=temporary
+            name="$name-test"
           fi
-          (cd android && ./gradlew "assemble${variant^}") 2>&1 | tee "$RUNNER_TEMP/build.log"
-          cp "android/app/build/outputs/apk/$variant/app-$variant.apk" "$name.apk"
+          (cd android && ./gradlew assembleRelease) 2>&1 | tee "$RUNNER_TEMP/build.log"
+          cp android/app/build/outputs/apk/release/app-release.apk "$name.apk"
       - name: Show why the build failed
         if: failure()
         shell: bash
@@ -125,3 +126,55 @@ jobs:
       - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Nepali Font Converter $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # TEMPORARY run-time checks of the built apps; removed once verified.
+  smoke-android:
+    needs: android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '*.apk'
+          path: files
+          merge-multiple: true
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 test/smoke_android.py files/*.apk
+      - if: always()
+        run: base64 -w0 /tmp/start.jpg | fold -w 4000 | awk '{printf "::notice title=start-%02d::%s\n", NR, $0}'
+      - if: always()
+        run: base64 -w0 /tmp/converted.jpg | fold -w 4000 | awk '{printf "::notice title=converted-%02d::%s\n", NR, $0}'
+
+  smoke-windows:
+    needs: windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '*-setup.exe'
+          path: files
+          merge-multiple: true
+      - shell: pwsh
+        run: |
+          Start-Process -FilePath (Get-ChildItem files\*-setup.exe).FullName -ArgumentList '/S' -Wait
+          $exe = (Get-ChildItem "$env:LOCALAPPDATA\Nepali Font Converter\*.exe" | Where-Object Name -ne 'uninstall.exe').FullName
+          node test/smoke-windows.mjs $exe
+          exit $LASTEXITCODE
+      - if: always()
+        shell: bash
+        run: base64 -w0 windows.jpg | fold -w 4000 | awk '{printf "::notice title=windows-%02d::%s\n", NR, $0}'
