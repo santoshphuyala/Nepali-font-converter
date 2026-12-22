@@ -126,27 +126,3 @@ jobs:
       - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Nepali Font Converter $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
-
-  # Temporary: commit the built files to distribution/ on the branch this run is on
-  distribution:
-    if: github.event_name == 'workflow_dispatch' && github.ref_name != 'main'
-    needs: [android, windows]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          path: ${{ runner.temp }}/files
-          merge-multiple: true
-      - shell: bash
-        run: |
-          rm -rf distribution && mkdir distribution
-          cp "$RUNNER_TEMP"/files/Nepali-Font-Converter-*.apk "$RUNNER_TEMP"/files/Nepali-Font-Converter-*-setup.exe distribution/
-          version=$(node -p 'require("./package.json").version')
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f distribution
-          git commit -m "Add the $version Android and Windows installers to distribution/ [skip ci]"
-          git push origin "HEAD:$GITHUB_REF_NAME"
