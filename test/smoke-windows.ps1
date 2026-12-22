@@ -43,8 +43,8 @@ try {
   Press (Find $window { param($c) $c.ControlType -eq $types::Button -and $c.Name -eq 'Save as a text file' } 'Save button')
   $dialog = Find $AE::RootElement { param($c) $c.ControlType -eq $types::Window -and $c.Name -eq 'Save As' } 'Save As dialog'
   $target = "$env:RUNNER_TEMP\smoke-uni.txt"
-  (ValueOf (Find $dialog { param($c) $c.ControlType -eq $types::Edit -and $c.AutomationId -eq '1001' } 'file name box')).SetValue($target)
-  Press (Find $dialog { param($c) $c.ControlType -eq $types::Button -and $c.AutomationId -eq '1' } 'dialog Save button')
+  (ValueOf (Find $dialog { param($c) $c.ControlType -eq $types::Edit -and $c.Name -eq 'File name:' } 'file name box')).SetValue($target)
+  Press (Find $dialog { param($c) $c.ControlType -eq $types::Button -and $c.Name -eq 'Save' } 'dialog Save button')
   $status = (Find $window { param($c) $c.Name -like 'Saved *' } 'Saved message').Current.Name
   $saved = [System.IO.File]::ReadAllText($target).TrimStart([char]0xFEFF)
   if ($saved -ne $nepal) { throw "file contains '$saved'" }
