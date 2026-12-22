@@ -371,14 +371,14 @@ hmb:{h:{फ:undefined,ह:'≈'},v:{ऍ:undefined,ऑ:undefined},n:{'!':'∕','%
 sag:{h:{फ:'Ç',ह:'Þ'},v:{ऍ:undefined,ऑ:undefined},n:{'!':'¤',';':'†','=':'≠',"'":'’','‘':'‘','’':'’','…':'…','ऽ':undefined,'़':'≥'},m:{'\u0945':undefined,'\u0949':undefined}},
 kch:{j:{'ठ्ठ':'7\\7'}}}; /* ¶ is blank in Kanchan */
 const U2P={};for(const k of LEG){const o=UOV[k]||{};U2P[k]={f:{...PF,...o.f},h:{...PH,...o.h},j:CJ.map(x=>o.j&&o.j[x[0]]?[x[0],o.j[x[0]],x[2]]:x),v:{...IV,...o.v},n:{...PN,...o.n},m:{...MP,...o.m}}}
-const UR=new RegExp('(र्)?((?:'+C+'\\u094D)*'+C+')('+MT+'*)(\\u094D)?|([\\u0904-\\u0914])|([०-९।॥.()?:!%;+=/\\-\'"‘’“”…ॐऽ॰])','g');
+const UR=new RegExp('(र्)?((?:'+C+'\\u094D)*'+C+')('+MT+'*)(\\u094D)?|([\\u0904-\\u0914])|([\\u0901-\\u0903०-९।॥.()?:!%;+=/\\-\'"‘’“”…ॐऽ॰])','g');
 function u2p(s,t='pre'){
  const T=U2P[t]||U2P.pre;
  s=s.replace(/[\u0958-\u095F]/g,c=>c.normalize('NFD')).replace(/र्\u200D/g,'\uE004्'); /* eyelash र् */
  return s.replace(UR,(m,rf,cl,mt,hal,iv,pn,at)=>{
  if(iv)return T.v[iv]??iv;
  if(pn==='"')return T.n[at&&!/[\s([{]/.test(s[at-1])?'”':'“']??pn;
- if(pn)return T.n[pn]??pn;
+ if(pn)return T.n[pn]??T.m[pn]??pn; /* T.m: ँ ं ः after a standalone vowel */
  const parts=[];let i=0;
  while(i<cl.length){const j=T.j.find(x=>cl.startsWith(x[0],i));
   if(j){parts.push([j[1],j[2]]);i+=j[0].length}else{const c=cl[i++];parts.push([T.f[c]||c,T.h[c]||'',c])}
@@ -414,7 +414,7 @@ function isEng(w){
 function convTok0(w,f,t){const k=fk(f,t,w);if(fx[k]!==undefined)return fx[k];
  if(f!==t){const nm=$('num').value;
   const latin=LEG.includes(f)&&f!=='him'; /* fonts whose number keys are not Nepali digits */
-  if(isNum(w)&&(latin||f==='uni'))return nm==='dev'?fromUni(toDev(w),t):w;
+  if(isNum(w)&&(latin&&!/^5\]?[.,]?$/.test(w)||f==='uni'))return nm==='dev'?fromUni(toDev(w),t):w; /* a lone 5 is the word छ */
   if(latin&&/^[!@#$%^&*()]+(?:[-\u00f7\/.][!@#$%^&*()]+)+$/.test(w)){const o=w.replace(/[!@#$%^&*()]/g,c=>P[c]).replace(/\u00f7/g,'/');return nm==='lat'&&t==='uni'?toLat(o):fromUni(o,t)}
   if(LEG.includes(f)&&isEng(w))return w;
   if(f==='uni'&&!/[\u0900-\u097F]/.test(w)&&/[A-Za-z]/.test(w))return w;
