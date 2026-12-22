@@ -1440,8 +1440,6 @@ addEventListener('keydown',e=>{
 /* Android back button: close the typing guide first, otherwise leave the app running in the background */
 if(CAP)CAP.App.addListener('backButton',()=>$('dr').classList.contains('on')?closeGuide():CAP.App.minimizeApp());
 run();
-
-run();
 </script>
 </body>
 </html>

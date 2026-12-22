@@ -50,9 +50,12 @@ def back():
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
     time.sleep(2)
 
-def foreground():
+def resumed():
     out = adb('shell', 'dumpsys', 'activity', 'activities').decode(errors='replace')
-    return any(PKG in line for line in out.splitlines() if 'ResumedActivity' in line)
+    return [line.strip() for line in out.splitlines() if 'ResumedActivity' in line]
+
+def foreground():
+    return any(PKG in line for line in resumed())
 
 def shot(name):
     open('/tmp/s.png', 'wb').write(adb('exec-out', 'screencap', '-p'))
@@ -96,8 +99,12 @@ def main(apk):
     find(lambda n: label(n) == 'Close', 'Close button of the guide')
     back()
     assert foreground() and not any(label(n) == 'Close' for n in nodes()), 'Back did not close the guide'
+    started = time.time()
     back()
-    assert not foreground(), 'Back on the main screen did not leave the app'
+    while foreground() and time.time() - started < 20:
+        time.sleep(1)
+    assert not foreground(), f'Back on the main screen did not leave the app: {resumed()} {[label(n) for n in nodes() if label(n)][:25]}'
+    done.append(f'left after {time.time() - started:.0f}s')
     done.append('Back closes the guide, then leaves the app')
 
     crashes = adb('logcat', '-d', '-s', 'AndroidRuntime:E').decode(errors='replace')

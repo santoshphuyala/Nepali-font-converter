@@ -7,6 +7,7 @@ $Scope = [System.Windows.Automation.TreeScope]
 $Any = [System.Windows.Automation.Condition]::TrueCondition
 $nepal = -join [char[]](0x0928, 0x0947, 0x092A, 0x093E, 0x0932)
 $done = @()
+$types = [System.Windows.Automation.ControlType]
 
 function Find($root, [scriptblock]$match, $what) {
   for ($i = 0; $i -lt 60; $i++) {
@@ -31,20 +32,19 @@ try {
   if (-not $window) { throw "no window; exited: $($app.HasExited)" }
   $done += 'starts'
 
-  $edit = [System.Windows.Automation.ControlType]::Edit
-  $box = Find $window { param($c) $c.ControlType -eq $edit -and $c.Name -eq 'Preeti' } 'input box'
+  $box = Find $window { param($c) $c.ControlType -eq $types::Edit -and $c.Name -eq 'Preeti' } 'input box'
   (ValueOf $box).SetValue('g]kfn')
-  $out = Find $window { param($c) $c.ControlType -eq $edit -and $c.Name -like 'Unicode*' } 'output box'
+  $out = Find $window { param($c) $c.ControlType -eq $types::Edit -and $c.Name -like 'Unicode*' } 'output box'
   Start-Sleep -Seconds 2
   $text = (ValueOf $out).Current.Value
   if ($text -ne $nepal) { throw "conversion gave '$text'" }
   $done += 'converts'
 
-  Press (Find $window { param($c) $c.Name -eq 'Save as a text file' } 'Save button')
-  $dialog = Find $AE::RootElement { param($c) $c.Name -eq 'Save As' } 'Save As dialog'
+  Press (Find $window { param($c) $c.ControlType -eq $types::Button -and $c.Name -eq 'Save as a text file' } 'Save button')
+  $dialog = Find $AE::RootElement { param($c) $c.ControlType -eq $types::Window -and $c.Name -eq 'Save As' } 'Save As dialog'
   $target = "$env:RUNNER_TEMP\smoke-uni.txt"
-  (ValueOf (Find $dialog { param($c) $c.AutomationId -eq '1001' } 'file name box')).SetValue($target)
-  Press (Find $dialog { param($c) $c.AutomationId -eq '1' } 'dialog Save button')
+  (ValueOf (Find $dialog { param($c) $c.ControlType -eq $types::Edit -and $c.AutomationId -eq '1001' } 'file name box')).SetValue($target)
+  Press (Find $dialog { param($c) $c.ControlType -eq $types::Button -and $c.AutomationId -eq '1' } 'dialog Save button')
   $status = (Find $window { param($c) $c.Name -like 'Saved *' } 'Saved message').Current.Name
   $saved = [System.IO.File]::ReadAllText($target).TrimStart([char]0xFEFF)
   if ($saved -ne $nepal) { throw "file contains '$saved'" }
@@ -56,7 +56,7 @@ try {
   Stop-Process -Id $app.Id
 } catch {
   try { & "$PSScriptRoot\screen.ps1" } catch {}
-  $why = "FAIL after [$($done -join '; ')]: $_"
+  $why = "FAIL after [$($done -join '; ')] at line $($_.InvocationInfo.ScriptLineNumber): $_"
   if ($why.Length -gt 3000) { $why = $why.Substring(0, 3000) }
   Write-Output "::error title=windows-result::$($why.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
   exit 1
