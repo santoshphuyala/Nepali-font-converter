@@ -16,7 +16,12 @@ try {
     await sleep(500);
     try { page = (await (await fetch('http://127.0.0.1:9222/json/list')).json()).find(t => t.type === 'page'); } catch {}
   }
-  if (!page) throw new Error('the app window did not appear');
+  if (!page) {
+    const look = "Get-Process | Where-Object { $_.ProcessName -match 'nepali|webview' } | ForEach-Object { $_.ProcessName + ' [' + $_.MainWindowTitle + ']' }; netstat -ano | Select-String ':9222'";
+    const seen = execFileSync('powershell', ['-NoProfile', '-Command', look]).toString();
+    execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'test/screen.ps1']);
+    throw new Error(`the app window did not appear; exit code ${app.exitCode}; ${seen}`);
+  }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('debugger connection failed')); });
   let id = 0;
