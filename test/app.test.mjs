@@ -49,6 +49,23 @@ test('a lone 5 in legacy text is the word छ, not a number', () => {
   assert.equal(run("conv('of] /fd|f] 5 . 5. 2082/08/05', 'pre', 'uni')"), 'यो राम्रो छ । छ। 2082/08/05');
 });
 
+test('an alphabet letter typed alone on a digit key is not read as a number', () => {
+  const { run } = load();
+  assert.equal(run("conv('s v u 3 ª 6 7 8 9 q 1 6] 3,', 'pre', 'uni')"), 'क ख ग घ ङ ट ठ ड ढ त्र ज्ञ टे घ,');
+  const numbers = '1. 3. 3) (6) 2 4 25 57 2082';
+  assert.equal(run(`conv('${numbers}', 'pre', 'uni')`), numbers);
+});
+
+test('Unicode is written with the joined shapes the legacy fonts have', () => {
+  const { run } = load();
+  const typed = run("u2p('क्र फ्र झ्र ङ्र भक्त पद्म उद्घाटन', 'pre')");
+  assert.equal(typed, 'qm k|m e|m ª« eQm kß p¢f6g');
+  assert.equal(run(`p2u('${typed}', 'pre')`), 'क्र फ्र झ्र ङ्र भक्त पद्म उद्घाटन');
+  /* before another letter the half letters stay */
+  assert.equal(run("u2p('भक्त्या', 'pre')"), 'eSTof');
+  assert.equal(run("u2p('अद्भुत', 'hmb') + ' ' + u2p('अद्भुत', 'pre') + ' ' + u2p('बुझ्नु', 'him')"), "c∫'t cb\\e't a'em\\g'");
+});
+
 test('ँ ं ः after a standalone vowel get their legacy keys', () => {
   const { run } = load();
   assert.equal(run("u2p('आँखा अंश आः पाउँछ', 'pre')"), 'cfFvf c+z cfM kfpF5');

@@ -295,7 +295,7 @@ body.dragging .dropover{display:grid}
  </ul>
 </section>
 </main>
-<footer>Developed by Santosh Phuyal · Version <span id="ver">4.1.0</span></footer>
+<footer>Developed by Santosh Phuyal · Version <span id="ver">4.1.1</span></footer>
 <div id="dr" role="dialog" aria-label="Typing guide"></div><div class="backdrop" id="drb"></div>
 <div class="dropover" aria-hidden="true">Drop the file to convert it</div>
 
@@ -356,7 +356,9 @@ function p2u(w,f='pre'){
 /* Unicode -> Preeti keys; the other fonts override below */
 const PF={क:'s',ख:'v',ग:'u',घ:'3',ङ:'ª',च:'r',छ:'5',ज:'h',झ:'em',ञ:'`',ट:'6',ठ:'7',ड:'8',ढ:'9',ण:'0f',त:'t',थ:'y',द:'b',ध:'w',न:'g',प:'k',फ:'km',ब:'a',भ:'e',म:'d',य:'o',र:'/',ल:'n',व:'j',श:'z',ष:'if',स:';',ह:'x','\uE004':'¥'};
 const PH={क:'S',ख:'V',ग:'U',घ:'£',च:'R',ज:'H',झ:'‰',ञ:'~',ण:'0',त:'T',थ:'Y',ध:'W',न:'G',प:'K',फ:'ˆ',ब:'A',भ:'E',म:'D',ल:'N',व:'J',श:'Z',ष:'i',स:':',ह:'X','\uE004':'¥'};
-const CJ=[['क्ष','If','I'],['ज्ञ','1',''],['त्र','q',''],['श्र','>',''],['त्त','Q','TT'],['द्य','B',''],['द्द','2',''],['द्ध','4',''],['द्व','å',''],['ट्ट','§',''],['ठ्ठ','¶','']];
+const CJ=[['क्ष','If','I'],['ज्ञ','1',''],['त्र','q',''],['श्र','>',''],['त्त','Q','TT'],['द्य','B',''],['द्द','2',''],['द्ध','4',''],['द्व','å',''],['ट्ट','§',''],['ठ्ठ','¶',''],
+ /* joined shapes, used only where the cluster ends (the 4th value): before another letter the half letters read better */
+ ['क्त','Qm','',1],['द्म','ß','',1],['द्घ','¢','',1],['द्भ','','',1]]; /* द्भ: only some fonts have it */
 const IV={अ:'c',आ:'cf',इ:'O',ई:'O{',उ:'p',ऊ:'pm',ऋ:'C',ए:'P',ऐ:'P]',ओ:'cf]',औ:'cf}',ऍ:'P‘',ऑ:'cf‘'};
 const PN={'०':')','१':'!','२':'@','३':'#','४':'$','५':'%','६':'^','७':'&','८':'*','९':'(','।':'.','॥':'..','.':'=','(':'-',')':'_','?':'<',':':'M',
 '!':'Û','%':'Ü',';':'Ù','+':'±','=':'Ö','/':'÷','-':'–',"'":'Ú','‘':'…','’':'Ú','“':'æ','”':'Æ','…':'===','ॐ':'ç','ऽ':'˜','॰':'=','़':'Þ'};
@@ -364,13 +366,13 @@ const MP={'\u093E':'f','\u0940':'L','\u0941':"'",'\u0942':'"','\u0943':'[','\u09
 /* f full consonant, h half, j conjuncts, v vowels, n digits and punctuation, m vowel signs. undefined = no such glyph in that font */
 const UOV={
 kan:{h:{फ:'º',ह:'≈'},n:{'!':'†','%':'∞',';':'≤','=':'≠','…':'¬','़':'≥'},m:{'\u0901':'“'}},
-him:{f:{घ:'#',छ:'%',ट:'^',ठ:'&',ड:'*',ढ:'(',ण:')f'},h:{झ:'Em',ण:')',फ:undefined,ह:undefined},j:{'ज्ञ':'!','द्द':'@','द्ध':'$'},v:{ऍ:undefined,ऑ:undefined},
+him:{f:{घ:'#',छ:'%',ट:'^',ठ:'&',ड:'*',ढ:'(',ण:')f'},h:{झ:undefined,ण:')',फ:undefined,ह:undefined},j:{'ज्ञ':'!','द्द':'@','द्ध':'$'},v:{ऍ:undefined,ऑ:undefined},
  n:{'०':'0','१':'1','२':'2','३':'3','४':'4','५':'5','६':'6','७':'7','८':'8','९':'9','+':'®','…':'»','!':undefined,'%':undefined,';':undefined,'=':undefined,'-':undefined,"'":undefined,'‘':undefined,'’':undefined,'ऽ':undefined,'़':undefined},
  m:{'\u0901':'¤','\u0945':undefined,'\u0949':undefined}},
-hmb:{h:{फ:undefined,ह:'≈'},v:{ऍ:undefined,ऑ:undefined},n:{'!':'∕','%':'∞',';':'≤','=':'≠',"'":'’','‘':'‘','’':'’','…':'…','ऽ':undefined,'़':'≥'},m:{'\u0901':'“','\u0945':undefined,'\u0949':undefined}},
-sag:{h:{फ:'Ç',ह:'Þ'},v:{ऍ:undefined,ऑ:undefined},n:{'!':'¤',';':'†','=':'≠',"'":'’','‘':'‘','’':'’','…':'…','ऽ':undefined,'़':'≥'},m:{'\u0945':undefined,'\u0949':undefined}},
+hmb:{h:{फ:undefined,ह:'≈'},j:{'द्भ':'∫'},v:{ऍ:undefined,ऑ:undefined},n:{'!':'∕','%':'∞',';':'≤','=':'≠',"'":'’','‘':'‘','’':'’','…':'…','ऽ':undefined,'़':'≥'},m:{'\u0901':'“','\u0945':undefined,'\u0949':undefined}},
+sag:{h:{फ:'Ç',ह:'Þ'},j:{'द्भ':'∫'},v:{ऍ:undefined,ऑ:undefined},n:{'!':'¤',';':'†','=':'≠',"'":'’','‘':'‘','’':'’','…':'…','ऽ':undefined,'़':'≥'},m:{'\u0945':undefined,'\u0949':undefined}},
 kch:{j:{'ठ्ठ':'7\\7'}}}; /* ¶ is blank in Kanchan */
-const U2P={};for(const k of LEG){const o=UOV[k]||{};U2P[k]={f:{...PF,...o.f},h:{...PH,...o.h},j:CJ.map(x=>o.j&&o.j[x[0]]?[x[0],o.j[x[0]],x[2]]:x),v:{...IV,...o.v},n:{...PN,...o.n},m:{...MP,...o.m}}}
+const U2P={};for(const k of LEG){const o=UOV[k]||{};U2P[k]={f:{...PF,...o.f},h:{...PH,...o.h},j:CJ.map(x=>o.j&&o.j[x[0]]?[x[0],o.j[x[0]],...x.slice(2)]:x).filter(x=>x[1]),v:{...IV,...o.v},n:{...PN,...o.n},m:{...MP,...o.m}}}
 const UR=new RegExp('(र्)?((?:'+C+'\\u094D)*'+C+')('+MT+'*)(\\u094D)?|([\\u0904-\\u0914])|([\\u0901-\\u0903०-९।॥.()?:!%;+=/\\-\'"‘’“”…ॐऽ॰])','g');
 function u2p(s,t='pre'){
  const T=U2P[t]||U2P.pre;
@@ -380,11 +382,15 @@ function u2p(s,t='pre'){
  if(pn==='"')return T.n[at&&!/[\s([{]/.test(s[at-1])?'”':'“']??pn;
  if(pn)return T.n[pn]??T.m[pn]??pn; /* T.m: ँ ं ः after a standalone vowel */
  const parts=[];let i=0;
- while(i<cl.length){const j=T.j.find(x=>cl.startsWith(x[0],i));
+ while(i<cl.length){const j=T.j.find(x=>cl.startsWith(x[0],i)&&!(x[3]&&cl[i+x[0].length]==='\u094D'));
   if(j){parts.push([j[1],j[2]]);i+=j[0].length}else{const c=cl[i++];parts.push([T.f[c]||c,T.h[c]||'',c])}
   const p=parts[parts.length-1];
   if(cl[i]==='\u093C'){i++;const nk=T.n['़']??'़';p[0]+=nk;if(p[1])p[1]+=nk}
-  if(cl[i]==='\u094D'){i++;if(cl[i]==='र'){p[0]+=/[छटठडढ]/.test(p[2])?'«':'|';p[1]=p[0]+'\\';i++;if(cl[i]==='\u094D')i++}}}
+  if(cl[i]==='\u094D'){i++;if(cl[i]==='र'){
+    /* क्र has its own shape (त्र + hook); in फ and झ the stroke goes before the hook; ङ and round-bottom letters take it underneath */
+    const bare=p[0]===T.f[p[2]];
+    if(bare&&p[2]==='क')p[0]='qm';else if(bare&&(p[2]==='फ'||p[2]==='झ'))p[0]=p[0].replace('m','|m');else p[0]+=/[ङछटठडढ]/.test(p[2])?'«':'|';
+    p[1]=p[0]+'\\';i++;if(cl[i]==='\u094D')i++}}}
  let out='';parts.forEach((p,k)=>{out+=k<parts.length-1?(p[1]||p[0]+'\\'):hal?p[0]+'\\':p[0]});
  const signs=x=>[...x].map(ch=>T.m[ch]??ch).join(''),reph=rf?'{':'';
  if(cl==='र'&&!hal&&/^[\u0941\u0942]/.test(mt)&&!mt.includes('\u093F'))return (mt[0]==='\u0941'?'?':'¿')+signs(mt.slice(1))+reph;
@@ -414,7 +420,8 @@ function isEng(w){
 function convTok0(w,f,t){const k=fk(f,t,w);if(fx[k]!==undefined)return fx[k];
  if(f!==t){const nm=$('num').value;
   const latin=LEG.includes(f)&&f!=='him'; /* fonts whose number keys are not Nepali digits */
-  if(isNum(w)&&(latin&&!/^5\]?[.,]?$/.test(w)||f==='uni'))return nm==='dev'?fromUni(toDev(w),t):w; /* a lone 5 is the word छ */
+  /* an alphabet key on its own is that letter (6 = ट), not a number; "6." stays a list number, but "5." is छ। */
+  if(isNum(w)&&(latin&&!/^(?:5\]?[.,]?|[136789]\]?,?)$/.test(w)||f==='uni'))return nm==='dev'?fromUni(toDev(w),t):w;
   if(latin&&/^[!@#$%^&*()]+(?:[-\u00f7\/.][!@#$%^&*()]+)+$/.test(w)){const o=w.replace(/[!@#$%^&*()]/g,c=>P[c]).replace(/\u00f7/g,'/');return nm==='lat'&&t==='uni'?toLat(o):fromUni(o,t)}
   if(LEG.includes(f)&&isEng(w))return w;
   if(f==='uni'&&!/[\u0900-\u097F]/.test(w)&&/[A-Za-z]/.test(w))return w;
