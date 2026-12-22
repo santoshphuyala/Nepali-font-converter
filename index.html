@@ -1,140 +1,312 @@
 <!DOCTYPE html>
-<html lang="ne">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nepali Font Converter – Preeti, Kantipur, Unicode</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<meta name="description" content="Convert Preeti, Kantipur and other Nepali fonts to Unicode and back, including Word, Excel and PowerPoint files.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#181c27" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<script src="vendor/jszip.min.js"></script>
 <style>
-:root{--bg:#f7f6f2;--fg:#1d1d1b;--card:#fff;--bd:#d9d6cc;--ac:#b3261e;--mut:#6b685f;--wr:#8a6100;--bl:#0b5cad;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171716;--fg:#ecebe6;--card:#22221f;--bd:#3a3935;--ac:#ff8a80;--mut:#9d9a90;--wr:#e0b84a;--bl:#8ab8ff}}
-:root[data-theme="dark"]{--bg:#171716;--fg:#ecebe6;--card:#22221f;--bd:#3a3935;--ac:#ff8a80;--mut:#9d9a90;--wr:#e0b84a;--bl:#8ab8ff}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+:root{--bg:#f3f4f9;--surface:#fff;--surface-2:#f8f9fc;--border:#e3e6ef;--border-2:#c5ccdd;--text:#161a2b;--muted:#5d667c;--brand:#c4173c;--brand-2:#a70f31;--on-brand:#fff;--brand-soft:#fdecef;--blue:#2b3f9e;--blue-soft:#eef1fc;--warn:#805200;--warn-soft:#fff4d9;--shadow:0 1px 2px rgba(22,26,43,.05),0 6px 20px rgba(22,26,43,.05);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f121a;--surface:#181c27;--surface-2:#1e2331;--border:#2b3142;--border-2:#414a62;--text:#e9ebf3;--muted:#9ca4b9;--brand:#ff6b85;--brand-2:#ff8a9e;--on-brand:#2a0710;--brand-soft:#3a1c27;--blue:#93a4ff;--blue-soft:#202844;--warn:#f0c060;--warn-soft:#332912;--shadow:none;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f121a;--surface:#181c27;--surface-2:#1e2331;--border:#2b3142;--border-2:#414a62;--text:#e9ebf3;--muted:#9ca4b9;--brand:#ff6b85;--brand-2:#ff8a9e;--on-brand:#2a0710;--brand-soft:#3a1c27;--blue:#93a4ff;--blue-soft:#202844;--warn:#f0c060;--warn-soft:#332912;--shadow:none;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:860px;margin:0 auto;padding:16px}
-h1{font-size:1.35rem;margin:4px 0 2px}
-p.sub{margin:0 0 14px;color:var(--mut);font-size:.9rem}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
-.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-select,button,textarea,input[type=text]{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
-select{flex:1;min-width:120px;max-width:100%}
-.bar input[type=text]{flex:1;min-width:90px}
-.fx{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--bd);padding:4px 0;font-size:.9rem}
-.fx span{overflow-wrap:anywhere}
-button{cursor:pointer}
-button.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.pri{color:#171716}}
-label.l{font-size:.8rem;color:var(--mut);display:block;margin:4px 0}
-textarea{width:100%;min-height:150px;resize:vertical;font-size:1.05rem}
-.pre{font-family:Preeti,Kantipur,Himalb,Sagarmatha,Kanchan,"Courier New",monospace}
-.pre.kan{font-family:Kantipur,Preeti,"Courier New",monospace}
-.pre.him{font-family:"FONTASY_ HIMALI_ TT",Preeti,"Courier New",monospace}
-.pre.hmb{font-family:Himalb,Preeti,"Courier New",monospace}
-.pre.sag{font-family:Sagarmatha,Preeti,"Courier New",monospace}
-.pre.kch{font-family:Kanchan,Preeti,"Courier New",monospace}
-#dr{position:fixed;left:0;right:0;bottom:0;max-height:75vh;overflow-y:auto;background:var(--card);border-top:2px solid var(--ac);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));z-index:20;display:none}
-#dr.on{display:block}
-#dr h3{margin:14px 0 4px;font-size:1rem}
-#dr .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
-#dr .k{border:1px solid var(--bd);border-radius:8px;padding:6px 8px;cursor:pointer;display:flex;justify-content:space-between;gap:6px;align-items:baseline}
-#dr .k b{font-size:1.2rem;font-weight:500}
-#dr code{font-size:.85rem;color:var(--ac)}
-#dr ul{margin:4px 0;padding-left:18px;font-size:.9rem}
-.dev{font-family:"Noto Sans Devanagari",Mangal,"Nirmala UI",sans-serif}
-.st{font-size:.85rem;color:var(--mut);margin:8px 0 0;min-height:1.2em}
-.words{max-height:340px;overflow-y:auto}
-.row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin:4px 0;align-items:center}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+.wrap{max-width:1160px;margin:0 auto;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+@media (min-width:700px){.wrap{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}}
+
+/* app bar */
+.appbar{position:sticky;top:0;z-index:10;background:var(--surface);border-bottom:1px solid var(--border);padding-top:env(safe-area-inset-top,0px)}
+.appbar .wrap{display:flex;align-items:center;gap:12px;min-height:62px}
+.logo{width:40px;height:40px;flex:none}
+.brand{flex:1;min-width:0}
+h1{font-size:1.08rem;margin:0;line-height:1.25;letter-spacing:-.01em}
+.brand p{margin:0;color:var(--muted);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main.wrap{padding-top:16px;padding-bottom:8px}
+
+/* controls */
+button,select,input,textarea{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:7px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface);cursor:pointer;font-weight:600;font-size:.9rem;white-space:nowrap;user-select:none;-webkit-tap-highlight-color:transparent;transition:background-color .15s,border-color .15s}
+button:hover{background:var(--surface-2);border-color:var(--border-2)}
+button:active{transform:translateY(1px)}
+button.pri{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+button.pri:hover{background:var(--brand-2);border-color:var(--brand-2)}
+button.ghost{border-color:transparent;background:transparent}
+button.ghost:hover{background:var(--surface-2);border-color:var(--border)}
+select{appearance:none;-webkit-appearance:none;min-height:40px;max-width:100%;padding:7px 32px 7px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d869c' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center/15px;cursor:pointer;text-overflow:ellipsis}
+input[type=text]{min-height:40px;min-width:0;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);padding:14px;margin-bottom:14px}
+@media (min-width:700px){.card{padding:20px}}
+
+/* From / To */
+.langbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:end}
+.sel{display:flex;flex-direction:column;gap:4px;min-width:0}
+.sel>span{font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sel select{width:100%;min-height:46px;font-weight:600;font-size:1rem}
+#swap{width:46px;height:46px;padding:0;border-radius:50%;color:var(--brand)}
+#det{min-height:46px}
+.opts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 14px}
+.toggle{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:5px 14px 5px 11px;border:1px solid var(--border);border-radius:999px;font-size:.85rem;cursor:pointer;user-select:none}
+.toggle input{width:16px;height:16px;margin:0;accent-color:var(--brand)}
+.toggle:has(input:checked){background:var(--brand-soft);border-color:transparent}
+.numsel{display:inline-flex;align-items:center;gap:8px;max-width:100%;font-size:.85rem;color:var(--muted)}
+.numsel select{min-width:0;flex:1;min-height:36px;border-radius:999px;color:var(--text);font-size:.85rem}
+/* phones: From above To, with Swap and Detect beside them */
+@media (max-width:620px){
+ .long{display:none}
+ .langbar{grid-template-columns:minmax(0,1fr) auto}
+ .sel{grid-column:1;flex-direction:row;align-items:center;gap:8px}
+ .sel>span{flex:none;width:44px}
+ #swap{grid-area:1/2}
+ #det{grid-area:2/2;flex-direction:column;gap:1px;width:46px;height:46px;padding:0;border-radius:14px;font-size:.6rem;line-height:1.1}
+ .numsel{flex-basis:100%}
+}
+@media (max-width:420px){#guide span{display:none}#guide{width:44px;padding:0}}
+
+/* editors */
+.editors{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:860px){.editors{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pane{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:14px;background:var(--surface-2);overflow:hidden;container-type:inline-size}
+.pane:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.panehead{display:flex;align-items:center;gap:2px;padding:4px 4px 4px 14px;border-bottom:1px solid var(--border);background:var(--surface)}
+.panehead label{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:700;font-size:.9rem}
+.panehead button{padding:6px 10px;font-size:.84rem}
+@container (max-width:440px){.panehead button:not(#copy) .lbl{display:none}}
+.pane textarea{display:block;width:100%;min-height:190px;padding:12px 14px;border:0;outline:0;background:transparent;resize:vertical;font-size:1.1rem;line-height:1.75}
+@media (min-width:860px){.pane textarea{min-height:300px}}
+.pane textarea::placeholder{color:var(--muted);opacity:.8;font-family:system-ui,sans-serif;font-size:.95rem}
+.panefoot{min-height:26px;padding:2px 14px 6px;font-size:.74rem;color:var(--muted);text-align:right}
+
+.flagbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:6px 6px 6px 14px;border-radius:12px;background:var(--warn-soft);color:var(--warn);font-size:.88rem;font-weight:600}
+.filebar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:12px;padding:12px 14px;border:1.5px dashed var(--border-2);border-radius:14px}
+.filebar>svg.i{width:28px;height:28px;stroke-width:1.6;color:var(--blue)}
+.filebar.loaded{border-style:solid;border-color:var(--blue);background:var(--blue-soft)}
+.fileinfo{flex:1 1 180px;display:flex;flex-direction:column;min-width:0}
+.fileinfo b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.92rem}
+.filebar:not(.loaded) .fileinfo b{white-space:normal}
+.fileinfo span{font-size:.8rem;color:var(--muted)}
+.acts{display:flex;gap:8px}
+@media (max-width:620px){.filebar{display:grid;grid-template-columns:auto minmax(0,1fr) auto}.acts{grid-column:1/-1}.acts button{flex:1}}
+.st{font-size:.85rem;color:var(--muted);margin:8px 0 0}
+#st:empty{display:none}
+#st{margin-top:12px;padding:9px 14px;border-radius:12px;background:var(--blue-soft);color:var(--text)}
+
+/* tool tabs */
+.tabs{display:flex;gap:4px;margin-bottom:10px;padding:4px;overflow-x:auto;background:var(--surface);border:1px solid var(--border);border-radius:14px;scrollbar-width:none}
+.tabs button{flex:1;border:0;background:transparent;color:var(--muted);padding:7px 10px}
+.tabs button[aria-selected="true"]{background:var(--brand-soft);color:var(--brand)}
+[role=tabpanel]{scroll-margin-top:calc(76px + env(safe-area-inset-top,0px))}
+h2{font-size:1rem;margin:0 0 4px}
+h2~h2{margin-top:22px}
+.card>.st:first-of-type{margin-top:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar input[type=text]{flex:1 1 140px}
+.check{display:flex;align-items:center;gap:8px;margin:10px 0 6px;font-size:.85rem;color:var(--muted);cursor:pointer}
+.check input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--brand)}
+.words{max-height:420px;overflow-y:auto}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--border)}
 .row span{overflow-wrap:anywhere}
 .row input{width:100%}
-details summary{cursor:pointer;font-weight:600}
-.chip{display:inline-block;font-size:.75rem;border-radius:10px;padding:1px 8px;margin:3px 4px 0 0;border:1px solid var(--bd);overflow-wrap:anywhere}
-.chip.err{border-color:var(--ac);color:var(--ac)}
-.chip.chk{border-color:var(--wr);color:var(--wr)}
-.chip.sp{border-color:var(--bl);color:var(--bl)}
-.chip button.mini{font-size:.75rem;padding:0 6px;margin-left:4px;border-radius:8px}
-.fl{margin:0 0 6px}
+.row button{min-height:36px;padding:4px 10px;font-size:.78rem;color:var(--muted)}
+@media (max-width:520px){.row{grid-template-columns:minmax(0,1fr) auto}.row span{grid-column:1;grid-row:1}.row button{grid-column:2;grid-row:1}.row input{grid-column:1/-1;grid-row:2}}
+.fx{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--border);font-size:.9rem}
+.fx span{overflow-wrap:anywhere}
+.fx button{min-height:32px;padding:0 10px}
+.chip{display:inline-block;margin:3px 4px 0 0;padding:2px 10px;border-radius:999px;font-size:.76rem;background:var(--surface-2);overflow-wrap:anywhere}
+.chip.err{background:var(--brand-soft);color:var(--brand)}
+.chip.chk{background:var(--warn-soft);color:var(--warn)}
+.chip.sp{background:var(--blue-soft);color:var(--blue)}
+.chip button.mini{min-height:0;margin-left:6px;padding:0 8px;border-radius:999px;font-size:.74rem}
+.fl{margin:2px 0 8px}
 .rp{width:100%;border-collapse:collapse;font-size:.9rem}
-.rp th,.rp td{border-bottom:1px solid var(--bd);padding:4px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
-footer{text-align:center;color:var(--mut);font-size:.85rem;padding:14px 0 6px}
+.rp th,.rp td{padding:6px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.rp th{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+/* phones: report notes go under their word instead of squeezing a fourth column */
+@media (max-width:520px){
+ .words-rp,.words-rp thead,.words-rp tbody{display:block}
+ .words-rp tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 3em;border-bottom:1px solid var(--border)}
+ .words-rp th,.words-rp td{border:0}
+ .words-rp th:nth-child(4),.words-rp td:empty{display:none}
+ .words-rp td:nth-child(4){grid-column:1/-1;padding-top:0}
+}
+.help{margin:0;padding-left:20px}
+.help li{margin-bottom:8px}
+kbd{font:600 .78rem/1 ui-monospace,Consolas,monospace;padding:2px 6px;border:1px solid var(--border-2);border-bottom-width:2px;border-radius:6px;background:var(--surface-2)}
+footer{padding:6px 16px calc(20px + env(safe-area-inset-bottom,0px));text-align:center;color:var(--muted);font-size:.82rem}
+
+/* fonts */
+.pre{font-family:Preeti,Kantipur,Himalb,Sagarmatha,Kanchan,ui-monospace,Consolas,monospace}
+.pre.kan{font-family:Kantipur,Preeti,ui-monospace,Consolas,monospace}
+.pre.him{font-family:"FONTASY_ HIMALI_ TT",Preeti,ui-monospace,Consolas,monospace}
+.pre.hmb{font-family:Himalb,Preeti,ui-monospace,Consolas,monospace}
+.pre.sag{font-family:Sagarmatha,Preeti,ui-monospace,Consolas,monospace}
+.pre.kch{font-family:Kanchan,Preeti,ui-monospace,Consolas,monospace}
+.dev{font-family:"Noto Sans Devanagari",Mangal,"Nirmala UI",sans-serif}
+
+/* typing guide: bottom sheet on phones, side panel on wide screens */
+#dr{display:none;position:fixed;left:0;right:0;bottom:0;z-index:30;max-height:82vh;overflow-y:auto;overscroll-behavior:contain;padding:0 16px calc(16px + env(safe-area-inset-bottom,0px));background:var(--surface);border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+#dr.on{display:block}
+#dr+.backdrop{display:none;position:fixed;inset:0;z-index:25;background:rgba(8,10,18,.45)}
+#dr.on+.backdrop{display:block}
+@media (min-width:860px){#dr{left:auto;top:0;width:460px;max-height:none;border-radius:0;box-shadow:-10px 0 40px rgba(0,0,0,.2);padding-top:env(safe-area-inset-top,0px)}}
+#dr>.bar{position:sticky;top:0;z-index:1;padding:12px 0 8px;background:var(--surface);border-bottom:1px solid var(--border)}
+#dr h3{margin:18px 0 6px;font-size:.78rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+#dr .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+#dr .k{display:flex;justify-content:space-between;align-items:baseline;gap:6px;min-height:44px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);cursor:pointer;user-select:none}
+#dr .k:hover{border-color:var(--blue)}
+#dr .k b{font-size:1.2rem;font-weight:500}
+#dr code{font-size:.85rem;color:var(--brand)}
+#dr ul{margin:4px 0;padding-left:18px;font-size:.9rem}
+
+.dropover{display:none;position:fixed;inset:10px;z-index:40;place-items:center;pointer-events:none;border:3px dashed var(--blue);border-radius:22px;background:var(--blue-soft);opacity:.95;font-size:1.15rem;font-weight:700;color:var(--blue)}
+body.dragging .dropover{display:grid}
+
+@media (pointer:coarse){.pane textarea{resize:none}button,select,input[type=text]{min-height:44px}.panehead button{min-width:44px}.toggle{min-height:40px}}
 </style>
 </head>
 <body>
-<main>
-<h1>Nepali Font Converter</h1>
-<p class="sub">Preeti, Kantipur, Fantasy Himali, Himalb, Sagarmatha, Kanchan ⇄ Unicode. Upload Word, Excel, PowerPoint or text files: layout, line and page breaks and formatting are kept.</p>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+ <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+ <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></symbol>
+ <symbol id="i-wand" viewBox="0 0 24 24"><path d="M4 20 15 9m-2-2 4 4M19 3v4m2-2h-4M7 4v4M9 6H5M19 15v4m2-2h-4"/></symbol>
+ <symbol id="i-paste" viewBox="0 0 24 24"><path d="M9 3h6v4H9zM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V5a1 1 0 0 1 1-1h10v1"/></symbol>
+ <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></symbol>
+ <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></symbol>
+ <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+ <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6m-6 4h6"/></symbol>
+</svg>
 
-<div class="card">
- <div class="bar">
-  <select id="from" aria-label="Convert from"></select>
-  <button id="swap" title="Swap" aria-label="Swap">⇄</button>
-  <select id="to" aria-label="Convert to"></select>
-  <button id="det" title="Detect the Nepali font in the text or file">Detect</button>
+<header class="appbar">
+ <div class="wrap">
+  <img class="logo" src="icons/icon.svg" alt="" width="40" height="40">
+  <div class="brand"><h1>Nepali Font Converter</h1><p class="dev" lang="ne">प्रीति, कान्तिपुर ⇄ युनिकोड</p></div>
+  <button id="guide" title="Typing guide" aria-label="Typing guide"><svg class="i"><use href="#i-keys"/></svg><span>Guide</span></button>
  </div>
- <label class="l"><input type="checkbox" id="autodet" checked> Auto-detect the font when I upload or paste</label>
- <label class="l"><input type="checkbox" id="eng" checked> Keep English words unconverted (legacy font input)</label>
- <label class="l">Numbers &amp; dates <select id="num"><option value="keep">Keep Latin numbers as typed (2082/08/05)</option><option value="dev">Latin digits → Devanagari</option><option value="lat">Devanagari → Latin digits (Unicode output)</option></select></label>
- <label class="l" for="in">Input</label>
- <textarea id="in" placeholder="Paste text here…"></textarea>
- <label class="l" for="out">Output (you can edit it directly)</label>
- <textarea id="out"></textarea>
- <div class="bar" id="flagbar" style="margin-top:8px;display:none"><span class="st" id="flagsum" style="margin:0"></span><button id="rev">Review flagged</button></div>
- <div class="bar" style="margin-top:8px">
-  <button id="copy" class="pri">Copy</button>
-  <button id="up">Upload file</button>
-  <button id="dl">Download converted file</button>
-  <button id="dltxt">Download .txt</button>
-  <button id="clr">Clear</button>
-  <button id="guide">Typing guide</button>
-  <input type="file" id="file" accept=".docx,.xlsx,.pptx,.txt,.text,.csv,.tsv,.doc,.xls,.ppt" hidden>
+</header>
+
+<main class="wrap">
+<section class="card" aria-label="Converter">
+ <div class="langbar">
+  <label class="sel"><span>From</span><select id="from"></select></label>
+  <button id="swap" title="Swap" aria-label="Swap"><svg class="i"><use href="#i-swap"/></svg></button>
+  <label class="sel"><span>To</span><select id="to"></select></label>
+  <button id="det" title="Detect the Nepali font in the text or file" aria-label="Detect font"><svg class="i"><use href="#i-wand"/></svg><span>Detect<span class="long"> font</span></span></button>
  </div>
- <p class="st" id="st"></p>
+ <div class="opts">
+  <label class="toggle" title="Detect the font when I open a file or paste"><input type="checkbox" id="autodet" checked><span>Auto-detect<span class="long"> font</span></span></label>
+  <label class="toggle" title="Keep English words unconverted (legacy font input)"><input type="checkbox" id="eng" checked><span>Keep English<span class="long"> words</span></span></label>
+  <label class="numsel">Numbers <select id="num"><option value="keep">Keep Latin numbers as typed</option><option value="dev">Latin digits → Devanagari</option><option value="lat">Devanagari → Latin digits (Unicode output)</option></select></label>
+ </div>
+
+ <div class="editors">
+  <div class="pane">
+   <div class="panehead">
+    <label for="in" id="inlabel">Input</label>
+    <button id="paste" class="ghost" title="Paste" aria-label="Paste"><svg class="i"><use href="#i-paste"/></svg><span class="lbl">Paste</span></button>
+    <button id="clr" class="ghost" title="Clear" aria-label="Clear"><svg class="i"><use href="#i-x"/></svg><span class="lbl">Clear</span></button>
+   </div>
+   <textarea id="in" placeholder="Type or paste text here…"></textarea>
+   <div class="panefoot" id="incount"></div>
+  </div>
+  <div class="pane">
+   <div class="panehead">
+    <label for="out" id="outlabel">Output</label>
+    <button id="copy" class="ghost" title="Copy (Ctrl+Enter)" aria-label="Copy"><svg class="i"><use href="#i-copy"/></svg><span class="lbl">Copy</span></button>
+    <button id="share" class="ghost" title="Share" aria-label="Share" hidden><svg class="i"><use href="#i-share"/></svg><span class="lbl">Share</span></button>
+    <button id="dltxt" class="ghost" title="Save as a text file" aria-label="Save as a text file"><svg class="i"><use href="#i-save"/></svg><span class="lbl">Save .txt</span></button>
+   </div>
+   <textarea id="out" placeholder="The converted text appears here. You can edit it."></textarea>
+   <div class="panefoot" id="outcount"></div>
+  </div>
+ </div>
+
+ <div class="flagbar" id="flagbar" style="display:none"><span id="flagsum"></span><button id="rev">Review</button></div>
+
+ <div class="filebar" id="filebar">
+  <svg class="i"><use href="#i-file"/></svg>
+  <div class="fileinfo"><b id="filename"></b><span id="filehint"></span></div>
+  <button id="closefile" class="ghost" title="Close file" aria-label="Close file" hidden><svg class="i"><use href="#i-x"/></svg></button>
+  <div class="acts">
+   <button id="up" title="Open a file (Ctrl+O)"><svg class="i"><use href="#i-open"/></svg>Open file</button>
+   <button id="dl" class="pri" title="Save (Ctrl+S)"><svg class="i"><use href="#i-save"/></svg><span id="dllabel">Save as Word</span></button>
+  </div>
+  <input type="file" id="file" accept=".docx,.xlsx,.pptx,.txt,.text,.csv,.tsv,.doc,.xls,.ppt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,text/plain,text/csv,text/comma-separated-values,text/tab-separated-values" hidden>
+ </div>
+ <p class="st" id="st" role="status"></p>
+</section>
+
+<div class="tabs" role="tablist" aria-label="Tools">
+ <button role="tab" id="tab-words" aria-controls="wd" aria-selected="true">Words</button>
+ <button role="tab" id="tab-fixes" aria-controls="fixes" aria-selected="false">Fixes</button>
+ <button role="tab" id="tab-checks" aria-controls="checks" aria-selected="false">Report</button>
+ <button role="tab" id="tab-help" aria-controls="help" aria-selected="false">Help</button>
 </div>
 
-<div class="card">
- <details open id="wd">
-  <summary>Word by word &amp; fix wrong conversions</summary>
-  <p class="st">Edit any converted word below. The correction is remembered on this device and used for the whole text and for Word files.</p>
-  <label class="l"><input type="checkbox" id="onlyflag"> Show only flagged words (suspicious conversions and spelling suggestions)</label>
-  <div class="words" id="words"></div>
-  <div class="bar" style="margin-top:8px"><button id="clrfx">Clear all saved fixes</button><span class="st" id="fxn"></span></div>
- </details>
-</div>
+<section class="card" id="wd" role="tabpanel" aria-labelledby="tab-words">
+ <h2>Word by word</h2>
+ <p class="st">Edit any converted word below. The correction is remembered on this device and used for the whole text and for Word files.</p>
+ <label class="check"><input type="checkbox" id="onlyflag"> Show only flagged words (suspicious conversions and spelling suggestions)</label>
+ <div class="words" id="words"></div>
+ <div class="bar" style="margin-top:10px"><button id="clrfx">Clear all saved fixes</button><span class="st" id="fxn" style="margin:0"></span></div>
+</section>
 
-<div class="card">
- <details open>
-  <summary>Saved fixes &amp; rules</summary>
-  <p class="st">Three ways to fix a wrong conversion, all remembered on this device: (1) edit a word in the list above; (2) edit the Output yourself, then press Save my edits; (3) add a rule for text that always converts wrong.</p>
-  <div class="bar"><button id="svedits" class="pri">Save my edits as fixes</button></div>
-  <div class="bar" style="margin-top:8px"><input type="text" id="rf" placeholder="Find"><input type="text" id="rr" placeholder="Replace with"><select id="rs"><option value="out">in output</option><option value="src">in input</option></select><button id="radd">Add rule</button></div>
-  <p class="st" id="fxmsg"></p>
-  <div class="words" id="fixlist"></div>
-  <div class="bar" style="margin-top:8px"><button id="fxexp">Export fixes</button><button id="fximp">Import fixes</button><input type="file" id="fxfile" accept=".json" hidden></div>
- </details>
-</div>
-<div class="card">
- <details>
-  <summary>Quality checks &amp; report</summary>
-  <h4 style="margin:10px 0 4px">Built-in rule check</h4>
-  <p class="st" id="rulechk"></p>
-  <div class="bar"><button id="rcrun">Run rule check</button></div>
-  <div id="rcout"></div>
-  <h4 style="margin:14px 0 4px">Original vs converted report</h4>
-  <p class="st">Lists every word with its converted form, how often it occurs, and any warnings. It is built automatically when you download a file; press Build report for typed text or to refresh it.</p>
-  <div class="bar"><button id="rpbuild" class="pri">Build report</button><select id="rpf"><option value="all">All words</option><option value="conv">Converted</option><option value="kept">Kept as typed</option><option value="flag">Flagged &amp; spelling</option></select><button id="rpcsv">Download CSV</button><button id="rpcopy">Copy</button></div>
-  <p class="st" id="rpsum"></p>
-  <div id="rpbox"></div>
- </details>
-</div>
-<div class="card st" style="margin:0">
- Each font has its own key table. Fantasy Himali and Himalb are different fonts: choose the one your text was typed in. If a word still converts wrongly, fix it once and it is remembered. Legacy text displays correctly only if that font is installed. Excel: only the font name of converted cells changes (size, colour, borders, formats, formulas and sheet names stay). PowerPoint: slides, notes, tables, charts and SmartArt text are converted run by run. Text inside pictures, and data inside embedded chart workbooks, cannot be converted. Text files keep every line break and tab. English words: in Word files, runs set in a non-Nepali font (e.g. Times New Roman) are skipped automatically; in pasted text, common English words, acronyms, emails and links are kept, and the EN button next to any word keeps or releases it.
-</div>
-<div id="dr" role="dialog" aria-label="Typing guide"></div>
-<footer>Developed by Santosh Phuyal</footer>
+<section class="card" id="fixes" role="tabpanel" aria-labelledby="tab-fixes" hidden>
+ <h2>Saved fixes &amp; rules</h2>
+ <p class="st">Three ways to fix a wrong conversion, all remembered on this device: (1) edit a word in the Words list; (2) edit the Output yourself, then press Save my edits; (3) add a rule for text that always converts wrong.</p>
+ <div class="bar" style="margin-top:10px"><button id="svedits" class="pri">Save my edits as fixes</button></div>
+ <div class="bar" style="margin-top:8px"><input type="text" id="rf" placeholder="Find" aria-label="Find"><input type="text" id="rr" placeholder="Replace with" aria-label="Replace with"><select id="rs" aria-label="Apply to"><option value="out">in output</option><option value="src">in input</option></select><button id="radd">Add rule</button></div>
+ <p class="st" id="fxmsg"></p>
+ <div class="words" id="fixlist"></div>
+ <div class="bar" style="margin-top:10px"><button id="fxexp">Export fixes</button><button id="fximp">Import fixes</button><input type="file" id="fxfile" accept=".json,application/json" hidden></div>
+</section>
+
+<section class="card" id="checks" role="tabpanel" aria-labelledby="tab-checks" hidden>
+ <h2>Original vs converted report</h2>
+ <p class="st">Lists every word with its converted form, how often it occurs, and any warnings. It is built automatically when you save a converted file; press Build report for typed text or to refresh it.</p>
+ <div class="bar" style="margin-top:10px"><button id="rpbuild" class="pri">Build report</button><select id="rpf" aria-label="Show"><option value="all">All words</option><option value="conv">Converted</option><option value="kept">Kept as typed</option><option value="flag">Flagged &amp; spelling</option></select><button id="rpcsv">Save CSV</button><button id="rpcopy">Copy</button></div>
+ <p class="st" id="rpsum"></p>
+ <div id="rpbox"></div>
+ <h2>Built-in rule check</h2>
+ <p class="st" id="rulechk"></p>
+ <div class="bar" style="margin-top:10px"><button id="rcrun">Run rule check</button></div>
+ <div id="rcout"></div>
+</section>
+
+<section class="card" id="help" role="tabpanel" aria-labelledby="tab-help" hidden>
+ <h2>Good to know</h2>
+ <ul class="help">
+  <li>Everything is converted on your device. Your text and files are not uploaded anywhere.</li>
+  <li>Each font has its own key table. Fantasy Himali and Himalb are different fonts: choose the one your text was typed in. If a word still converts wrongly, fix it once and it is remembered.</li>
+  <li>Legacy text displays correctly only if that font is installed.</li>
+  <li>Word, Excel, PowerPoint and text files keep their layout, line and page breaks and formatting. Excel: only the font name of converted cells changes (size, colour, borders, formats, formulas and sheet names stay).</li>
+  <li>PowerPoint: slides, notes, tables, charts and SmartArt text are converted run by run. Text inside pictures, and data inside embedded chart workbooks, cannot be converted. Text files keep every line break and tab.</li>
+  <li>English words: in Word files, runs set in a non-Nepali font (e.g. Times New Roman) are skipped automatically; in pasted text, common English words, acronyms, emails and links are kept, and the EN button next to any word keeps or releases it.</li>
+  <li>Keyboard: <kbd>Ctrl</kbd>+<kbd>O</kbd> open a file, <kbd>Ctrl</kbd>+<kbd>S</kbd> save, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> copy the output, <kbd>Esc</kbd> close the typing guide.</li>
+ </ul>
+</section>
 </main>
+<footer>Developed by Santosh Phuyal · Version <span id="ver">4.1.0</span></footer>
+<div id="dr" role="dialog" aria-label="Typing guide"></div><div class="backdrop" id="drb"></div>
+<div class="dropover" aria-hidden="true">Drop the file to convert it</div>
 
 <script>
 const $=id=>document.getElementById(id);
+/* Native shells: the Android app (Capacitor) and the Windows app (Tauri). Both are null in a browser. */
+const CAP=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()?window.Capacitor.Plugins:null;
+const TAURI=window.__TAURI__||null;
+const copyText=async s=>CAP?CAP.Clipboard.write({string:s}):navigator.clipboard.writeText(s);
+const readText=async()=>CAP?(await CAP.Clipboard.read()).value:navigator.clipboard.readText();
+const toBase64=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.slice(r.result.indexOf(',')+1));r.onerror=()=>rej(r.error);r.readAsDataURL(blob)});
 const NM={pre:'Preeti',kan:'Kantipur',him:'Fantasy Himali',hmb:'Himalb',sag:'Sagarmatha',kch:'Kanchan',uni:'Unicode (नेपाली)'};
 const LEG=['pre','kan','him','hmb','sag','kch'];
 /* Font names written into converted files: each is the font's own family name */
@@ -262,6 +434,17 @@ function run(words=true){
  $('out').value=conv($('in').value,f,t);
  if(words)renderWords();
  $('fxn').textContent=Object.keys(fx).length+' word fix(es), '+rules.length+' rule(s)';renderFixes();
+ showState();
+}
+const tally=s=>{const w=s.split(/\s+/).filter(Boolean).length;return w?w+(w>1?' words · ':' word · ')+[...s].length+' characters':''};
+function showState(){
+ const open=!!docBuf,drop=window.matchMedia&&matchMedia('(pointer:fine)').matches;
+ $('inlabel').textContent=NM[fromS.value];$('outlabel').textContent=NM[toS.value];
+ $('incount').textContent=tally($('in').value);$('outcount').textContent=tally($('out').value);
+ $('filebar').classList.toggle('loaded',open);$('closefile').hidden=!open;
+ $('filename').textContent=open?docName:'Word, Excel, PowerPoint or text file';
+ $('filehint').textContent=open?'The whole file is converted, keeping its formatting':'Layout and formatting are kept'+(drop?'. You can also drop a file here.':'');
+ $('dllabel').textContent=open?'Save converted':'Save as Word';
 }
 function renderWords(){
  const f=fromS.value,t=toS.value,box=$('words');box.innerHTML='';
@@ -299,7 +482,7 @@ fromS.onchange=toS.onchange=()=>run();$('eng').onchange=$('num').onchange=()=>ru
 $('swap').onclick=()=>{const a=fromS.value;fromS.value=toS.value;toS.value=a;$('in').value=$('out').value;docBuf=null;run()};
 $('clr').onclick=()=>{$('in').value='';$('out').value='';docBuf=null;$('st').textContent='';run()};
 let cc=0;$('clrfx').onclick=()=>{if(!cc){$('clrfx').textContent='Tap again to delete all';cc=setTimeout(()=>{cc=0;$('clrfx').textContent='Clear all saved fixes'},3000);return}clearTimeout(cc);cc=0;$('clrfx').textContent='Clear all saved fixes';fx={};rules=[];saveFx();run()};
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').value);$('st').textContent='Copied.'}catch(e){$('out').select();$('st').textContent='Select and copy the output manually.'}};
+$('copy').onclick=async()=>{try{await copyText($('out').value);$('st').textContent='Copied.'}catch(e){$('out').select();$('st').textContent='Select and copy the output manually.'}};
 $('up').onclick=()=>$('file').click();
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const XML_NS='http://www.w3.org/XML/1998/namespace';
@@ -485,11 +668,14 @@ async function buildDocx(text,font){
  z.file('word/document.xml',H+'<w:document xmlns:w="'+W+'"><w:body>'+ps+'</w:body></w:document>');
  return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
 }
-function loadJSZip(){return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';s.onload=res;s.onerror=()=>rej(new Error('Could not load the zip library'));document.head.appendChild(s)})}
+function loadJSZip(){return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jszip@3.10.2/dist/jszip.min.js';s.onload=res;s.onerror=()=>rej(new Error('Could not load the zip library'));document.head.appendChild(s)})}
 async function saveFile(filename,data,mimeType){
  const dls=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
  if(dls){await dls.save({filename,data});return}
  const blob=data instanceof Blob?data:new Blob([data],{type:mimeType||'application/octet-stream'});
+ /* The native apps cannot use browser downloads, so they open a "Save as" dialog instead */
+ if(CAP){const r=await CAP.SaveAs.save({name:filename,mime:blob.type.split(';')[0],data:await toBase64(blob)});if(!r.saved)throw{code:'declined'};return}
+ if(TAURI){const saved=await TAURI.core.invoke('save_file',new Uint8Array(await blob.arrayBuffer()),{headers:{'file-name':encodeURIComponent(filename)}});if(!saved)throw{code:'declined'};return}
  const url=URL.createObjectURL(blob);
  const a=document.createElement('a');
  a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
@@ -784,28 +970,29 @@ async function convertFile(buf,ext,f,t){
  const n=ext==='xlsx'?await procXlsx(z,f,t):await procPptx(z,f,t);
  return{blob:await z.generateAsync({type:'blob',mimeType:MIME[ext],compression:'DEFLATE'}),n};
 }
-$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+async function openFile(f){
  const ext=extOf(f.name);
  try{
-  if(['doc','xls','ppt'].includes(ext)){$('st').textContent='Old .'+ext+' files cannot be read. Open it in Office, choose Save As .'+ext+'x, then upload that.';e.target.value='';return}
+  if(['doc','xls','ppt'].includes(ext)){$('st').textContent='Old .'+ext+' files cannot be read. Open it in Office, choose Save As .'+ext+'x, then open that.';return}
   if(!['docx','xlsx','pptx'].concat(TXTX).includes(ext))throw new Error('type');
   const buf=await f.arrayBuffer();let prev='',info='';
-  if(TXTX.includes(ext)){prev=decodeTxt(buf);if(prev.length>100000){prev=prev.slice(0,100000);info=' Preview shows the first 100,000 characters; Download converts everything.'}}
+  if(TXTX.includes(ext)){prev=decodeTxt(buf);if(prev.length>100000){prev=prev.slice(0,100000);info=' Preview shows the first 100,000 characters; Saving converts everything.'}}
   else{
    if(typeof JSZip==='undefined')await loadJSZip();
    const z=await JSZip.loadAsync(buf);
    prev=ext==='docx'?await previewDocx(buf):ext==='xlsx'?await previewXlsx(z):await previewPptx(z);
-   if(ext==='xlsx'&&prev.split('\n').length>=400)info=' Preview shows the first rows only; Download converts the whole workbook.';
+   if(ext==='xlsx'&&prev.split('\n').length>=400)info=' Preview shows the first rows only; Saving converts the whole workbook.';
   }
   let dm='';if($('autodet').checked){try{dm=applyDetect(await detectFonts(buf,ext))}catch(e){}}
   docBuf=buf;docName=f.name;$('in').value=prev;run();
-  $('st').textContent='Loaded '+f.name+'. '+(dm?dm+' ':'')+'Download converts the whole file and keeps its layout, breaks and formatting.'+info;
- }catch(err){docBuf=null;$('st').textContent='Could not read that file. Use .docx, .xlsx, .pptx, .txt, .csv or .tsv.'}
- e.target.value='';};
+  $('st').textContent='Loaded '+f.name+'. '+(dm?dm+' ':'')+'Press Save converted to convert the whole file; its layout, breaks and formatting are kept.'+info;
+ }catch(err){docBuf=null;showState();$('st').textContent='Could not read that file. Use .docx, .xlsx, .pptx, .txt, .csv or .tsv.'}
+}
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)await openFile(f)};
 $('dl').onclick=async()=>{
  const f=fromS.value,t=toS.value;
  try{
-  if(!docBuf&&!$('out').value.trim()){$('st').textContent='Nothing to download yet. Enter text or upload a file first.';return}
+  if(!docBuf&&!$('out').value.trim()){$('st').textContent='Nothing to save yet. Enter text or open a file first.';return}
   $('st').textContent='Preparing file…';
   let blob,name,extra='';
   if(docBuf){
@@ -818,18 +1005,18 @@ $('dl').onclick=async()=>{
    blob=await buildDocx($('out').value,FONT[t]);name='nepali-text-'+t+'.docx';
   }
   await saveFile(name,blob,blob.type);
-  $('st').textContent='Saved '+name+'.'+extra+(docBuf?' The original-vs-converted report is ready under Quality checks.':'');
- }catch(err){const c=err&&err.code,m=err&&err.message;$('st').textContent=c==='declined'?'Download cancelled.':'Download failed: '+(c||'')+' '+(m||String(err))}
+  $('st').textContent='Saved '+name+'.'+extra+(docBuf?' The original-vs-converted report is ready under Report.':'');
+ }catch(err){const c=err&&err.code,m=err&&err.message;$('st').textContent=c==='declined'?'Save cancelled.':'Save failed: '+(c||'')+' '+(m||String(err))}
 };
 $('dltxt').onclick=async()=>{
  if(docBuf&&TXTX.includes(extOf(docName))){$('dl').onclick();return}
  const t=toS.value,s=$('out').value;
  try{
-  if(!s.trim()){$('st').textContent='Nothing to download yet.';return}
+  if(!s.trim()){$('st').textContent='Nothing to save yet.';return}
   const r=encodeTxt(s.replace(/\r?\n/g,'\r\n'),t),name='nepali-text-'+t+'.txt';
   await saveFile(name,new Blob([r.data],{type:MIME.txt}),MIME.txt);
   $('st').textContent='Saved '+name+(r.enc==='ANSI'?' (ANSI; set the text font to '+FONT[t]+' to view it).':'.');
- }catch(err){$('st').textContent=err&&err.code==='declined'?'Download cancelled.':'Download failed: '+((err&&(err.code||err.message))||err)}
+ }catch(err){$('st').textContent=err&&err.code==='declined'?'Save cancelled.':'Save failed: '+((err&&(err.code||err.message))||err)}
 };
 
 /* Saved fixes & rules */
@@ -948,13 +1135,14 @@ $('det').onclick=async()=>{
   $('st').textContent=applyDetect(det);run();
  }catch(e){$('st').textContent='Could not detect the font.'}
 };
-$('in').addEventListener('paste',()=>setTimeout(()=>{
+function autoDetectTyped(){
  if(!$('autodet').checked)return;
  const m=new Map();textDetect($('in').value,m);
  const nep=['pre','uni'].map(k=>[k,m.get(k)||0]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
  if(!nep.length)return;const sum=nep.reduce((a,x)=>a+x[1],0);
  $('st').textContent=applyDetect({key:nep[0][0],pct:Math.round(100*nep[0][1]/sum),second:nep[1]?[nep[1][0],Math.round(100*nep[1][1]/sum)]:null,generic:true});run();
-},0));
+}
+$('in').addEventListener('paste',()=>setTimeout(autoDetectTyped,0));
 
 /* ---------- Suspicious-word flags ---------- */
 const OK_HAL=/(?:त्|[वम]ान्)$/;
@@ -1023,10 +1211,10 @@ function renderReport(){
  const flt=$('rpf').value;
  let rows=R.rows.filter(r=>flt==='all'||(flt==='conv'&&!r.kept)||(flt==='kept'&&r.kept)||(flt==='flag'&&(r.an.length||r.sp)));
  const shown=rows.slice(0,500);
- let h='<div style="overflow-x:auto"><table class="rp"><thead><tr><th>Original</th><th>Converted</th><th>×</th><th>Notes</th></tr></thead><tbody>';
+ let h='<div style="overflow-x:auto"><table class="rp words-rp"><thead><tr><th>Original</th><th>Converted</th><th>×</th><th>Notes</th></tr></thead><tbody>';
  for(const r of shown)h+='<tr><td class="'+cls(R.f)+'">'+esc(r.w)+'</td><td class="'+cls(R.t)+'">'+(r.kept?'<span class="st">(kept)</span>':esc(r.o))+'</td><td>'+r.n+'</td><td>'+r.an.map(a=>'<span class="chip '+a.k+'">'+esc(a.m)+'</span>').join('')+(r.sp?'<span class="chip sp">Spelling: '+esc(r.sp.from)+' → '+esc(r.sp.word)+'</span>':'')+'</td></tr>';
  h+='</tbody></table></div>';
- if(rows.length>shown.length)h+='<p class="st">Showing the first 500 of '+rows.length+' rows. Download the CSV for all of them.</p>';
+ if(rows.length>shown.length)h+='<p class="st">Showing the first 500 of '+rows.length+' rows. Save the CSV for all of them.</p>';
  if(!rows.length)h='<p class="st">Nothing to show for this filter.</p>';
  box.innerHTML=h;
 }
@@ -1055,7 +1243,7 @@ $('rpcsv').onclick=async()=>{
 $('rpcopy').onclick=async()=>{
  if(!lastReport){$('rpsum').textContent='Build the report first.';return}
  const txt=lastReport.rows.map(r=>[r.w,r.kept?'':r.o,r.n,rnote(r)].join('\t')).join('\n');
- try{await navigator.clipboard.writeText('Original\tConverted\tCount\tNotes\n'+txt);$('rpsum').textContent='Report copied.'}catch(e){$('rpsum').textContent='Copy is not available here; use the CSV.'}
+ try{await copyText('Original\tConverted\tCount\tNotes\n'+txt);$('rpsum').textContent='Report copied.'}catch(e){$('rpsum').textContent='Copy is not available here; use the CSV.'}
 };
 
 /* ---------- Built-in rule check ---------- */
@@ -1212,8 +1400,45 @@ showRuleCheck();
 
 /* ---------- Review-flagged shortcut ---------- */
 $('onlyflag').onchange=()=>renderWords();
-$('rev').onclick=()=>{$('onlyflag').checked=true;renderWords();const d=$('wd');d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})};
+$('rev').onclick=()=>{$('onlyflag').checked=true;renderWords();showTab($('tab-words'));$('wd').scrollIntoView({behavior:'smooth',block:'start'})};
 
+/* ---------- App shell: tabs, clipboard, sharing, file drop, shortcuts ---------- */
+const TABS=[...document.querySelectorAll('[role=tab]')];
+function showTab(tab){for(const b of TABS){const on=b===tab;b.setAttribute('aria-selected',on);$(b.getAttribute('aria-controls')).hidden=!on}}
+for(const b of TABS)b.onclick=()=>showTab(b);
+
+$('paste').onclick=async()=>{
+ try{const s=await readText(),i=$('in');
+  if(!s){$('st').textContent='The clipboard has no text.';return}
+  i.setRangeText(s,i.selectionStart,i.selectionEnd,'end');docBuf=null;$('st').textContent='';run();autoDetectTyped();
+ }catch(e){$('st').textContent='Could not read the clipboard. Press and hold the input box, or press Ctrl+V, to paste.'}
+};
+$('share').hidden=!(CAP||(!TAURI&&navigator.share));
+$('share').onclick=async()=>{
+ const text=$('out').value;if(!text.trim()){$('st').textContent='Nothing to share yet.';return}
+ try{await(CAP?CAP.Share.share({text}):navigator.share({text}))}catch(e){/* closing the share sheet is not an error */}
+};
+$('out').addEventListener('input',()=>{$('outcount').textContent=tally($('out').value)});
+$('closefile').onclick=$('clr').onclick;
+
+let drags=0;
+const hasFiles=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
+const endDrag=()=>{drags=0;document.body.classList.remove('dragging')};
+addEventListener('dragenter',e=>{if(hasFiles(e)){drags++;document.body.classList.add('dragging')}});
+addEventListener('dragover',e=>{if(hasFiles(e))e.preventDefault()});
+addEventListener('dragleave',e=>{if(hasFiles(e)&&--drags<=0)endDrag()});
+addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();endDrag();const f=e.dataTransfer.files[0];if(f)openFile(f)});
+
+const closeGuide=()=>$('dr').classList.remove('on');
+$('drb').onclick=closeGuide;
+addEventListener('keydown',e=>{
+ if(e.key==='Escape')return closeGuide();
+ if(!(e.ctrlKey||e.metaKey))return;
+ const id={o:'up',s:'dl',enter:'copy'}[e.key.toLowerCase()];
+ if(id){e.preventDefault();$(id).click()}
+});
+/* Android back button: close the typing guide first, otherwise leave the app running in the background */
+if(CAP)CAP.App.addListener('backButton',()=>$('dr').classList.contains('on')?closeGuide():CAP.App.minimizeApp());
 run();
 </script>
 </body>

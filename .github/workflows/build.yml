@@ -1,0 +1,128 @@
+name: Build apps
+
+# Tests the web app, then builds the Android APK and the Windows installer.
+# Pushing a tag such as v4.1.0 also publishes both files as a GitHub Release.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Check the tag matches the app version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in package.json"
+            exit 1
+          fi
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run android
+      - name: Build APK
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          name="Nepali-Font-Converter-$(node -p 'require("./package.json").version')"
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          else
+            echo "::warning::No signing key is set up (see README). This APK is signed with a temporary key, so a later version cannot be installed over it."
+            export ANDROID_KEYSTORE_PASSWORD=temporary ANDROID_KEY_ALIAS=temporary ANDROID_KEY_PASSWORD=temporary
+            keytool -genkeypair -keystore "$ANDROID_KEYSTORE_FILE" -storepass temporary -alias temporary \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname CN=temporary
+            name="$name-test"
+          fi
+          (cd android && ./gradlew assembleRelease) 2>&1 | tee "$RUNNER_TEMP/build.log"
+          cp android/app/build/outputs/apk/release/app-release.apk "$name.apk"
+      - name: Show why the build failed
+        if: failure()
+        shell: bash
+        run: echo "::error title=Build log::$(tail -n 60 "$RUNNER_TEMP/build.log" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Nepali-Font-Converter-*.apk
+          archive: false
+          if-no-files-found: error
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Build installer
+        shell: bash
+        run: |
+          npm run desktop:build 2>&1 | tee "$RUNNER_TEMP/build.log"
+          version=$(node -p 'require("./package.json").version')
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "Nepali-Font-Converter-$version-setup.exe"
+      - name: Show why the build failed
+        if: failure()
+        shell: bash
+        run: echo "::error title=Build log::$(tail -n 60 "$RUNNER_TEMP/build.log" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Nepali-Font-Converter-*-setup.exe
+          archive: false
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --title "Nepali Font Converter $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
