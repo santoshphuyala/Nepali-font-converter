@@ -43,7 +43,9 @@ try {
   Press (Find $window { param($c) $c.ControlType -eq $types::Button -and $c.Name -eq 'Save as a text file' } 'Save button')
   $dialog = Find $AE::RootElement { param($c) $c.ControlType -eq $types::Window -and $c.Name -eq 'Save As' } 'Save As dialog'
   $target = "$env:RUNNER_TEMP\smoke-uni.txt"
-  (ValueOf (Find $dialog { param($c) $c.ControlType -eq $types::Edit -and $c.Name -eq 'File name:' } 'file name box')).SetValue($target)
+  $combo = Find $dialog { param($c) $c.ControlType -eq $types::ComboBox -and $c.Name -eq 'File name:' } 'file name box'
+  $inner = $combo.FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $types::Edit)))
+  (ValueOf $(if ($inner) { $inner } else { $combo })).SetValue($target)
   Press (Find $dialog { param($c) $c.ControlType -eq $types::Button -and $c.Name -eq 'Save' } 'dialog Save button')
   $status = (Find $window { param($c) $c.Name -like 'Saved *' } 'Saved message').Current.Name
   $saved = [System.IO.File]::ReadAllText($target).TrimStart([char]0xFEFF)
@@ -57,6 +59,10 @@ try {
 } catch {
   try { & "$PSScriptRoot\screen.ps1" } catch {}
   $why = "FAIL after [$($done -join '; ')] at line $($_.InvocationInfo.ScriptLineNumber): $_"
+  if ($dialog) {
+    $parts = $dialog.FindAll($Scope::Descendants, $Any) | ForEach-Object { $c = $_.Current; if ($c.Name -match 'File name|Save|nepali' -or $c.AutomationId -match '^(1|1001)$') { "$($c.ControlType.ProgrammaticName.Split('.')[-1]) id=$($c.AutomationId) name=$($c.Name)" } }
+    $why += " DIALOG: $($parts -join ' / ')"
+  }
   if ($why.Length -gt 3000) { $why = $why.Substring(0, 3000) }
   Write-Output "::error title=windows-result::$($why.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
   exit 1

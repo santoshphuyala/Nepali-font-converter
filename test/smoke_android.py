@@ -65,6 +65,8 @@ def picker(n):
     return n.get('package', '').endswith('documentsui')
 
 def main(apk):
+    adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
+    time.sleep(20)
     adb('install', '-r', apk)
     adb('logcat', '-c')
     adb('shell', 'am', 'start', '-W', '-n', f'{PKG}/.MainActivity')
