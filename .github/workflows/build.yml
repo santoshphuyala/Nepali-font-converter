@@ -162,9 +162,6 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
       - uses: actions/download-artifact@v8
         with:
           pattern: '*-setup.exe'
@@ -174,15 +171,10 @@ jobs:
         run: |
           Start-Process -FilePath (Get-ChildItem files\*-setup.exe).FullName -ArgumentList '/S' -Wait
           $exe = (Get-ChildItem "$env:LOCALAPPDATA\Nepali Font Converter\*.exe" | Where-Object Name -ne 'uninstall.exe').FullName
-          $key = 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
-          New-Item -Path $key -Force | Out-Null
-          New-ItemProperty -Path $key -Name (Split-Path $exe -Leaf) -Value '--remote-debugging-port=9222' | Out-Null
-          node test/smoke-windows.mjs $exe
+          ./test/smoke-windows.ps1 $exe
           exit $LASTEXITCODE
       - if: always()
         shell: bash
         run: |
-          for shot in windows desktop; do
-            [ -f $shot.jpg ] && base64 -w0 $shot.jpg | fold -w 4000 | head -n 9 | awk -v s=$shot '{printf "::notice title=%s-%02d::%s\n", s, NR, $0}'
-          done
+          [ -f desktop.jpg ] && base64 -w0 desktop.jpg | fold -w 4000 | head -n 10 | awk '{printf "::notice title=desktop-%02d::%s\n", NR, $0}'
           true

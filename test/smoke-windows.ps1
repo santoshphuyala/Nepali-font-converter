@@ -1,0 +1,63 @@
+# TEMPORARY run-time check: launches the installed app and uses it through Windows UI Automation.
+param([string]$exe)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$AE = [System.Windows.Automation.AutomationElement]
+$Scope = [System.Windows.Automation.TreeScope]
+$Any = [System.Windows.Automation.Condition]::TrueCondition
+$nepal = -join [char[]](0x0928, 0x0947, 0x092A, 0x093E, 0x0932)
+$done = @()
+
+function Find($root, [scriptblock]$match, $what) {
+  for ($i = 0; $i -lt 60; $i++) {
+    foreach ($e in $root.FindAll($Scope::Descendants, $Any)) {
+      if (& $match $e.Current) { return $e }
+    }
+    Start-Sleep -Milliseconds 700
+  }
+  $seen = $root.FindAll($Scope::Descendants, $Any) | ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -First 50
+  throw "not found: $what. On screen: $($seen -join ' | ')"
+}
+function ValueOf($e) { $e.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern) }
+function Press($e) { $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+
+try {
+  $app = Start-Process -FilePath $exe -PassThru
+  $window = $null
+  for ($i = 0; $i -lt 60 -and -not $window; $i++) {
+    Start-Sleep -Milliseconds 700
+    $window = $AE::RootElement.FindFirst($Scope::Children, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, 'Nepali Font Converter')))
+  }
+  if (-not $window) { throw "no window; exited: $($app.HasExited)" }
+  $done += 'starts'
+
+  $edit = [System.Windows.Automation.ControlType]::Edit
+  $box = Find $window { param($c) $c.ControlType -eq $edit -and $c.Name -eq 'Preeti' } 'input box'
+  (ValueOf $box).SetValue('g]kfn')
+  $out = Find $window { param($c) $c.ControlType -eq $edit -and $c.Name -like 'Unicode*' } 'output box'
+  Start-Sleep -Seconds 2
+  $text = (ValueOf $out).Current.Value
+  if ($text -ne $nepal) { throw "conversion gave '$text'" }
+  $done += 'converts'
+
+  Press (Find $window { param($c) $c.Name -eq 'Save as a text file' } 'Save button')
+  $dialog = Find $AE::RootElement { param($c) $c.Name -eq 'Save As' } 'Save As dialog'
+  $target = "$env:RUNNER_TEMP\smoke-uni.txt"
+  (ValueOf (Find $dialog { param($c) $c.AutomationId -eq '1001' } 'file name box')).SetValue($target)
+  Press (Find $dialog { param($c) $c.AutomationId -eq '1' } 'dialog Save button')
+  $status = (Find $window { param($c) $c.Name -like 'Saved *' } 'Saved message').Current.Name
+  $saved = [System.IO.File]::ReadAllText($target).TrimStart([char]0xFEFF)
+  if ($saved -ne $nepal) { throw "file contains '$saved'" }
+  $done += "Save As writes the file ($status)"
+
+  if ($app.HasExited) { throw 'the app exited' }
+  & "$PSScriptRoot\screen.ps1"
+  Write-Output "::notice title=windows-result::PASS: $($done -join '; ')"
+  Stop-Process -Id $app.Id
+} catch {
+  try { & "$PSScriptRoot\screen.ps1" } catch {}
+  $why = "FAIL after [$($done -join '; ')]: $_"
+  if ($why.Length -gt 3000) { $why = $why.Substring(0, 3000) }
+  Write-Output "::error title=windows-result::$($why.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A'))"
+  exit 1
+}
