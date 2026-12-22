@@ -42,12 +42,12 @@ try {
 
   Press (Find $window { param($c) $c.ControlType -eq $types::Button -and $c.Name -eq 'Save as a text file' } 'Save button')
   $dialog = Find $AE::RootElement { param($c) $c.ControlType -eq $types::Window -and $c.Name -eq 'Save As' } 'Save As dialog'
-  $target = "$env:RUNNER_TEMP\smoke-uni.txt"
-  $combo = Find $dialog { param($c) $c.ControlType -eq $types::ComboBox -and $c.Name -eq 'File name:' } 'file name box'
-  $inner = $combo.FindFirst($Scope::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, $types::Edit)))
-  (ValueOf $(if ($inner) { $inner } else { $combo })).SetValue($target)
-  Press (Find $dialog { param($c) $c.ControlType -eq $types::Button -and $c.Name -eq 'Save' } 'dialog Save button')
+  # the classic dialog's controls show up as plain panes, so press its default button with a window message
+  Find $dialog { param($c) $c.AutomationId -eq '1001' -and $c.Name -like 'nepali-text-uni*' } 'suggested file name' | Out-Null
+  Add-Type -Namespace Win32 -Name User32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr h, uint msg, System.IntPtr w, System.IntPtr l);'
+  [Win32.User32]::PostMessage([IntPtr]$dialog.Current.NativeWindowHandle, 0x0111, [IntPtr]1, [IntPtr]::Zero) | Out-Null
   $status = (Find $window { param($c) $c.Name -like 'Saved *' } 'Saved message').Current.Name
+  $target = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'nepali-text-uni.txt'
   $saved = [System.IO.File]::ReadAllText($target).TrimStart([char]0xFEFF)
   if ($saved -ne $nepal) { throw "file contains '$saved'" }
   $done += "Save As writes the file ($status)"
