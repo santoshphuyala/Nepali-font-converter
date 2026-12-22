@@ -1,10 +1,11 @@
 name: Build apps
 
-# Tests the web app, then builds the Android APK and the Windows installer.
-# Pushing a tag such as v4.1.0 also publishes both files as a GitHub Release.
+# Every push and pull request runs the tests. Building the Android APK and the Windows installer
+# waits for approval, because work may still be pending. An approved build of main also updates
+# distribution/. Pushing a tag such as v4.1.0 also publishes both files as a GitHub Release.
 on:
   push:
-    branches: [main]
+    branches: ['**']
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -36,8 +37,29 @@ jobs:
             exit 1
           fi
 
-  android:
+  # Asks before rebuilding: this job waits until a reviewer of the "rebuild" environment approves it.
+  # Pushes to branches other than main only run the tests.
+  approve:
     needs: test
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main' || github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: rebuild
+    permissions:
+      actions: read
+    steps:
+      # GitHub creates a missing environment with no reviewer, which would build without asking
+      - name: Check that approval is required
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rules=$(gh api "repos/$GITHUB_REPOSITORY/environments/rebuild" --jq '[.protection_rules[].type] | join(" ")')
+          if [[ " $rules " != *" required_reviewers "* ]]; then
+            echo "::error title=Approval is not set up::Add a required reviewer under Settings → Environments → rebuild, then re-run this job."
+            exit 1
+          fi
+
+  android:
+    needs: approve
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -84,7 +106,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    needs: test
+    needs: approve
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -111,6 +133,32 @@ jobs:
           path: Nepali-Font-Converter-*-setup.exe
           archive: false
           if-no-files-found: error
+
+  # An approved build of main replaces the files in distribution/
+  distribution:
+    if: github.ref == 'refs/heads/main'
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/files
+          merge-multiple: true
+      - shell: bash
+        run: |
+          rm -rf distribution && mkdir distribution
+          cp "$RUNNER_TEMP"/files/Nepali-Font-Converter-* distribution/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A distribution
+          git diff --cached --quiet && exit 0
+          git commit -m "Update distribution/ with the build of ${GITHUB_SHA::7} [skip ci]"
+          git push
 
   release:
     if: github.ref_type == 'tag'
