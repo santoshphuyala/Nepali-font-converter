@@ -80,6 +80,55 @@ test('converts a Word file', async () => {
   assert.match(xml, /नेपाल राष्ट्र भ्रमण/);
 });
 
+test('saves Word files in the chosen font and size; legacy text keeps its own font', async () => {
+  const { run, $ } = load({ Blob });
+  const xmlOf = async blob => (await JSZip.loadAsync(Buffer.from(await blob.arrayBuffer()))).file('word/document.xml').async('string');
+  const docx = Buffer.from(await (await run("buildDocx('g]kfn', 'Preeti')")).arrayBuffer());
+  const convert = async to => {
+    $('to').value = to;
+    return xmlOf((await run('convertFile')(docx, 'docx', 'pre', to)).blob);
+  };
+  $('ofont').value = 'Kalimati';
+  $('osize').value = '12';
+  const uni = await convert('uni');
+  assert.match(uni, /w:cs="Kalimati"/);
+  assert.match(uni, /<w:sz w:val="24"\/><w:szCs w:val="24"\/>/);
+  const legacy = await convert('kan');
+  assert.match(legacy, /w:cs="Kantipur"/);
+  assert.match(legacy, /<w:szCs w:val="24"\/>/);
+  /* an empty size keeps the original one */
+  $('osize').value = '';
+  assert.match(await convert('uni'), /<w:sz w:val="28"\/><w:szCs w:val="28"\/>/);
+});
+
+test('a chosen size also applies to PowerPoint and Excel text', async () => {
+  const { run, $ } = load({ Blob });
+  $('ofont').value = 'Madan2';
+  $('osize').value = '20';
+  const convert = async (ext, files) => {
+    const zip = new JSZip();
+    for (const [name, xml] of Object.entries(files)) zip.file(name, xml);
+    const { blob } = await run('convertFile')(await zip.generateAsync({ type: 'nodebuffer' }), ext, 'pre', 'uni');
+    return JSZip.loadAsync(Buffer.from(await blob.arrayBuffer()));
+  };
+  const pptx = await convert('pptx', {
+    'ppt/slides/slide1.xml': '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:txBody><a:bodyPr><a:normAutofit fontScale="62500"/></a:bodyPr><a:p><a:r><a:rPr sz="4400"><a:latin typeface="Preeti"/></a:rPr><a:t>g]kfn</a:t></a:r></a:p></p:txBody></p:sld>',
+  });
+  const slide = await pptx.file('ppt/slides/slide1.xml').async('string');
+  assert.match(slide, /sz="2000"/);
+  assert.match(slide, /typeface="Madan2"/);
+  assert.doesNotMatch(slide, /fontScale/);
+
+  const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const xlsx = await convert('xlsx', {
+    'xl/styles.xml': `<styleSheet ${S}><fonts><font><sz val="11"/><name val="Preeti"/></font></fonts><cellXfs><xf fontId="0"/></cellXfs></styleSheet>`,
+    'xl/sharedStrings.xml': `<sst ${S}><si><t>g]kfn</t></si></sst>`,
+    'xl/worksheets/sheet1.xml': `<worksheet ${S}><sheetData><row r="1" ht="15"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>`,
+  });
+  assert.match(await xlsx.file('xl/styles.xml').async('string'), /<sz val="20"\/><name val="Madan2"\/>/);
+  assert.doesNotMatch(await xlsx.file('xl/worksheets/sheet1.xml').async('string'), /ht="15"/);
+});
+
 test('tabs show one panel at a time', () => {
   const { $ } = load();
   $('tab-help').onclick();
