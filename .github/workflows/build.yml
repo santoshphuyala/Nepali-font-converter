@@ -1,8 +1,8 @@
 name: Build apps
 
-# Every push and pull request runs the tests. Building the Android APK and the Windows installer
-# waits for approval, because work may still be pending. An approved build of main also updates
-# distribution/. Pushing a tag such as v4.1.0 also publishes both files as a GitHub Release.
+# Every push and pull request runs the tests. Every merge into main also builds the Android APK and
+# the Windows installer and updates distribution/. Pushing a tag such as v4.1.0 publishes both
+# files as a GitHub Release.
 on:
   push:
     branches: ['**']
@@ -37,29 +37,9 @@ jobs:
             exit 1
           fi
 
-  # Asks before rebuilding: this job waits until a reviewer of the "rebuild" environment approves it.
-  # Pushes to branches other than main only run the tests.
-  approve:
-    needs: test
-    if: github.event_name != 'push' || github.ref == 'refs/heads/main' || github.ref_type == 'tag'
-    runs-on: ubuntu-latest
-    environment: rebuild
-    permissions:
-      actions: read
-    steps:
-      # GitHub creates a missing environment with no reviewer, which would build without asking
-      - name: Check that approval is required
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          rules=$(gh api "repos/$GITHUB_REPOSITORY/environments/rebuild" --jq '[.protection_rules[].type] | join(" ")')
-          if [[ " $rules " != *" required_reviewers "* ]]; then
-            echo "::error title=Approval is not set up::Add a required reviewer under Settings → Environments → rebuild, then re-run this job."
-            exit 1
-          fi
-
   android:
-    needs: approve
+    needs: test
+    if: github.ref == 'refs/heads/main' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -106,7 +86,8 @@ jobs:
           if-no-files-found: error
 
   windows:
-    needs: approve
+    needs: test
+    if: github.ref == 'refs/heads/main' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -134,7 +115,7 @@ jobs:
           archive: false
           if-no-files-found: error
 
-  # An approved build of main replaces the files in distribution/
+  # A build of main replaces the files in distribution/
   distribution:
     if: github.ref == 'refs/heads/main'
     needs: [android, windows]
