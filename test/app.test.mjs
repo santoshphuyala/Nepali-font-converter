@@ -337,6 +337,77 @@ test('opening a Unicode file keeps To = Unicode when both were already Unicode',
   assert.deepEqual([$('from').value, $('to').value], ['uni', 'uni']);
 });
 
+/** A Word body with a paragraph for each list of [text, font] runs. */
+const wordFile = async (...paragraphs) => {
+  const run = ([text, font]) => `<w:r><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}"/></w:rPr><w:t xml:space="preserve">${text}</w:t></w:r>`;
+  const body = paragraphs.map(p => `<w:p>${p.map(run).join('')}</w:p>`).join('');
+  const zip = new JSZip();
+  zip.file('word/document.xml', `<w:document xmlns:w="${WNS}"><w:body>${body}</w:body></w:document>`);
+  return zip.generateAsync({ type: 'nodebuffer' });
+};
+async function opened(name, buf) {
+  const page = load({ Blob });
+  await page.run('openFile')({ name, arrayBuffer: async () => buf });
+  await fileRead(page);
+  return page;
+}
+
+test('the preview of an opened file leaves English as it is, like the saved file', async () => {
+  const docx = await opened('a.docx', await wordFile([['Annual Report ', 'Arial'], ['g]k', 'Preeti'], ['fn', 'Preeti']]));
+  assert.equal(docx.$('in').value, 'Annual Report g]kfn');
+  assert.equal(docx.$('out').value, 'Annual Report नेपाल');
+
+  const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const book = new JSZip();
+  book.file('xl/styles.xml', `<styleSheet ${S}><fonts><font><name val="Arial"/></font><font><name val="Preeti"/></font></fonts><cellXfs><xf fontId="0"/><xf fontId="1"/></cellXfs></styleSheet>`);
+  book.file('xl/sharedStrings.xml', `<sst ${S}><si><t>Total</t></si><si><t>g]kfn</t></si><si><r><t xml:space="preserve">ljsf; </t></r><r><rPr><rFont val="Arial"/></rPr><t>(Office)</t></r></si></sst>`);
+  book.file('xl/worksheets/sheet1.xml', `<worksheet ${S}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" s="1" t="s"><v>1</v></c><c r="C1" s="1" t="s"><v>2</v></c></row></sheetData></worksheet>`);
+  const xlsx = await opened('a.xlsx', await book.generateAsync({ type: 'nodebuffer' }));
+  assert.equal(xlsx.$('out').value, 'Total\tनेपाल\tविकास (Office)');
+
+  const A = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
+  const r = (text, font) => `<a:r><a:rPr><a:latin typeface="${font}"/></a:rPr><a:t>${text}</a:t></a:r>`;
+  const deck = new JSZip();
+  deck.file('ppt/theme/theme1.xml', theme('Calibri'));
+  deck.file('ppt/slides/slide1.xml', `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" ${A}><p:txBody><a:p>${r('Project Plan ', '+mn-lt')}${r('g]kfn', 'Preeti')}</a:p></p:txBody></p:sld>`);
+  const pptx = await opened('a.pptx', await deck.generateAsync({ type: 'nodebuffer' }));
+  assert.equal(pptx.$('out').value, 'Project Plan नेपाल');
+});
+
+test('editing the preview keeps English words, and new typing is converted', async () => {
+  const page = await opened('a.docx', await wordFile([['Annual Report ', 'Arial'], ['g]kfn', 'Preeti']]));
+  const { $, window } = page;
+  const type = value => { $('in').value = value; $('in').dispatchEvent(new window.Event('input')); };
+  const edit = value => { type(value); page.run('run()'); };
+  /* two changes before the screen is redrawn, with English between them */
+  type('g] Annual Report g]kfn');
+  edit('g] Annual Report g]kfnL');
+  assert.equal($('out').value, 'ने Annual Report नेपाली');
+  type('Annual Report g]kfnL'); /* and both undone */
+  edit('Annual Report g]kfn');
+  assert.equal($('out').value, 'Annual Report नेपाल');
+  edit('Annual Reports g]kfn'); /* a letter added to an English word */
+  assert.equal($('out').value, 'Annual Reports नेपाल');
+  edit('Annual Reports g]kfn\n');
+  edit('Annual Reports g]kfn\nl');
+  edit('Annual Reports g]kfn\nljsf;'); /* a new line */
+  assert.equal($('out').value, 'Annual Reports नेपाल\nविकास');
+  $('swap').onclick();
+  assert.equal($('in').value, 'Annual Reports नेपाल\nविकास');
+  $('clr').onclick();
+  [$('from').value, $('to').value] = ['pre', 'uni'];
+  edit('cd]l/sf');
+  assert.equal($('out').value, 'अमेरिका');
+});
+
+test('a large file keeps English past the part shown', async () => {
+  const paragraphs = Array(3000).fill([['Annual Report ', 'Arial'], ['g]kfn ;/sf/', 'Preeti']]);
+  const page = await opened('big.docx', await wordFile(...paragraphs));
+  assert.ok(page.$('in').readOnly, 'the preview is cut short');
+  const whole = await page.run('outputText')();
+  assert.equal(whole, Array(3000).fill('Annual Report नेपाल सरकार').join('\n'));
+});
+
 test('tabs show one panel at a time', () => {
   const { $ } = load();
   $('tab-help').onclick();
