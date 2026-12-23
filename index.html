@@ -200,6 +200,13 @@ footer{padding:6px 16px calc(20px + env(safe-area-inset-bottom,0px));text-align:
 .dropover{display:none;position:fixed;inset:10px;z-index:40;place-items:center;pointer-events:none;border:3px dashed var(--blue);border-radius:22px;background:var(--blue-soft);opacity:.95;font-size:1.15rem;font-weight:700;color:var(--blue)}
 body.dragging .dropover{display:grid}
 
+/* progress of long work */
+.job{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:45;display:flex;align-items:center;gap:14px;max-width:520px;margin:0 auto;padding:12px 12px 12px 16px;border:1px solid var(--border-2);border-radius:14px;background:var(--surface);box-shadow:0 10px 40px rgba(0,0,0,.22);font-size:.88rem}
+.job div{flex:1;min-width:0}
+.job p{display:flex;justify-content:space-between;gap:10px;margin:0 0 6px}
+.job span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.job progress{display:block;width:100%;height:8px;accent-color:var(--brand)}
+
 @media (pointer:coarse){.pane textarea{resize:none}button,select,input[type=text],.savefmt input,.pager input{min-height:44px}.panehead button{min-width:44px}.toggle{min-height:40px}}
 </style>
 </head>
@@ -329,6 +336,7 @@ body.dragging .dropover{display:grid}
   <li>Each font has its own key table. Fantasy Himali and Himalb are different fonts: choose the one your text was typed in. If a word still converts wrongly, fix it once and it is remembered.</li>
   <li>Legacy text displays correctly only if that font is installed.</li>
   <li>Word, Excel, PowerPoint and text files keep their layout, line and page breaks and formatting. Excel: only the font (and the size, if you set one) of converted cells changes; colour, borders, formats, formulas and sheet names stay.</li>
+  <li>Large files, such as a 400-page document, are processed in steps: a progress bar shows how far it is and Cancel stops it. The two boxes show only the first part of a large file or of a very long paste, but the word list reads all of it, and saving and Copy include all of it.</li>
   <li>Font and size for saved files: choose Mangal, Kalimati, Kokila or Madan 2 for Unicode output; legacy output always uses its own font. Leave Size empty to keep the original sizes. A size you enter applies to all converted text, including headings and slide titles; chart text keeps its size. Kokila looks smaller than the others at the same size. The computer that opens the file needs the font installed. To change the font or size of a file that is already Unicode, set both From and To to Unicode.</li>
   <li>PowerPoint: slides, notes, tables, charts and SmartArt text are converted run by run. Text inside pictures, and data inside embedded chart workbooks, cannot be converted. Text files keep every line break and tab.</li>
   <li>English words: in Word files, runs set in a non-Nepali font (e.g. Times New Roman) are skipped automatically; in pasted text, common English words, acronyms, emails and links are kept, and the EN button next to any word keeps or releases it.</li>
@@ -336,9 +344,10 @@ body.dragging .dropover{display:grid}
  </ul>
 </section>
 </main>
-<footer>Developed by Santosh Phuyal · Version <span id="ver">4.3.0</span></footer>
+<footer>Developed by Santosh Phuyal · Version <span id="ver">4.4.0</span></footer>
 <div id="dr" role="dialog" aria-label="Typing guide"></div><div class="backdrop" id="drb"></div>
 <div class="dropover" aria-hidden="true">Drop the file to convert it</div>
+<div class="job" id="job" hidden><div><p><span id="jobname" role="status"></span><b id="jobpct"></b></p><progress id="jobbar" max="100" value="0" aria-label="Progress"></progress></div><button id="jobstop">Cancel</button></div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -463,7 +472,12 @@ function isEng(w){
  const m=w.match(/^([^A-Za-z]*)([A-Za-z]+)([^A-Za-z]*)$/);if(!m)return false;
  const c=m[2];return /^[A-Z]{2,}$/.test(c)||(c.length>=3&&ENG.has(c.toLowerCase())&&(c===c.toLowerCase()||c===c[0]+c.slice(1).toLowerCase()&&c[0]===c[0].toUpperCase()));
 }
+const MEMO=new Map(); /* a large file repeats the same words many times */
 function convTok0(w,f,t){const k=fk(f,t,w);if(fx[k]!==undefined)return fx[k];
+ const key=f+t+$('num').value+$('eng').checked+' '+w;let r=MEMO.get(key);
+ if(r===undefined){if(MEMO.size>2e5)MEMO.clear();MEMO.set(key,r=convWord(w,f,t))}
+ return r}
+function convWord(w,f,t){
  if(f!==t){const nm=$('num').value;
   const latin=LEG.includes(f)&&f!=='him'; /* fonts whose number keys are not Nepali digits */
   /* an alphabet key on its own is that letter (6 = ट), not a number; "6." stays a list number, but "5." is छ। */
@@ -474,7 +488,17 @@ function convTok0(w,f,t){const k=fk(f,t,w);if(fx[k]!==undefined)return fx[k];
   const o=auto(w,f,t);return nm==='lat'&&t==='uni'?toLat(o):o}
  return auto(w,f,t)}
 function applyRules(s,f,t,sc){const d=NL(f)+'>'+NL(t);for(const r of rules)if(r.d===d&&r.s===sc&&r.f)s=s.split(r.f).join(r.r);return s}
-function conv(s,f,t){s=applyRules(s,f,t,'src');return applyRules(s.split(/(\s+)/).map((x,i)=>i%2||!x?x:convTok(x,f,t)).join(''),f,t,'out')}
+const convWords=(s,f,t)=>s.split(/(\s+)/).map((x,i)=>i%2||!x?x:convTok(x,f,t)).join('');
+function conv(s,f,t){return applyRules(convWords(applyRules(s,f,t,'src'),f,t),f,t,'out')}
+/* conv() for a long text, a slice at a time */
+async function convLong(s,f,t){
+ s=applyRules(s,f,t,'src');const out=[],gap=/\s/g;
+ for(let i=0,j;i<s.length;i=j){
+  gap.lastIndex=i+5e4;const m=gap.exec(s);j=m?m.index+1:s.length;
+  out.push(convWords(s.slice(i,j),f,t));await progress(j/s.length);
+ }
+ return applyRules(out.join(''),f,t,'out');
+}
 /* ---------- Word corrections: entered once, applied to every occurrence ----------
    Kept as rules {s:'word', d:'uni'|'leg', f:wrong, r:right}. In Unicode output a word is found
    inside punctuation and before common endings (को, मा, हरू…); legacy keystrokes must match whole. */
@@ -530,16 +554,99 @@ function correct(w,f,t,value){
  ({fx,rules}=before);fx[k]=v;return{exact:true};
 }
 
-/* Recordings (word list, report, save) share REC, so they take turns; screen updates are not recorded */
-let chain=Promise.resolve();
-function record(fn){
- const p=chain.then(async()=>{REC=new Map();try{return{res:await fn(),rec:REC}}finally{REC=null;REC_N=1}});
- chain=p.catch(()=>{});return p;
+/* ---------- Long work ----------
+   A large file is handled a piece at a time: between pieces the page repaints, the progress bar moves
+   and Cancel works. Jobs take turns. While one runs the app is locked, except while the words of a
+   file are being listed, which happens in the background. */
+const CANCELLED={code:'cancelled'};
+const pause=()=>new Promise(r=>{ /* unlike a timer, this is not slowed down in a background tab */
+ if(typeof MessageChannel==='undefined')return setTimeout(r,0);
+ const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();r()};c.port2.postMessage(0)});
+let chain=Promise.resolve(),current=null,locks=0,focused=null,panelTimer=0;
+const busy=()=>locks>0;
+function lock(d){
+ if(d>0&&!locks)focused=document.activeElement;
+ locks+=d;
+ for(const e of [document.querySelector('header'),document.querySelector('main'),$('dr')])e.inert=locks>0;
+ if(!locks&&focused&&focused.focus)focused.focus({preventScroll:true});
 }
+function showJob(){
+ const pct=Math.round(100*current.done),wait=current.packing;
+ if($('jobname').textContent!==current.label)$('jobname').textContent=current.label;
+ $('jobpct').textContent=wait?'compressing…':pct+'%';
+ if(wait)$('jobbar').removeAttribute('value');else $('jobbar').value=pct;
+ $('jobstop').hidden=current.fixed;
+}
+/* Runs fn when its turn comes; returns its promise, with .cancel(). fixed: no Cancel button */
+function runJob(label,fn,background,fixed){
+ const job={label,done:0,from:0,to:1,since:0,cancelled:false,fixed:!!fixed};
+ job.stopped=new Promise((_,reject)=>{job.cancel=()=>{job.cancelled=true;reject(CANCELLED)}});
+ job.stopped.catch(()=>{});
+ if(!background)lock(1);
+ const p=chain.then(async()=>{
+  if(job.cancelled)throw CANCELLED;
+  current=job;showJob();panelTimer=setTimeout(()=>{$('job').hidden=false},350); /* quick jobs show nothing */
+  try{await pause();job.since=performance.now();return await fn()}
+  finally{current=null;clearTimeout(panelTimer);$('job').hidden=true}
+ }).finally(()=>{if(!background)lock(-1)});
+ chain=p.catch(()=>{});
+ return Object.assign(p,{cancel:job.cancel});
+}
+$('jobstop').onclick=()=>{if(current)current.cancel()};
+/* called between pieces of work; done is 0–1 of the current share of the job (none: the bar stays) */
+async function progress(done){
+ const job=current;if(!job)return;
+ if(job.cancelled)throw CANCELLED;
+ if(done!==undefined)job.done=job.from+(job.to-job.from)*done;
+ if(performance.now()-job.since<30)return;
+ showJob();await pause();job.since=performance.now();
+ if(job.cancelled)throw CANCELLED;
+}
+/* fn does the a–b part of the current job */
+async function share(a,b,fn){
+ const job=current;if(!job)return fn();
+ const {from,to}=job;job.from=from+(to-from)*a;job.to=from+(to-from)*b;
+ try{return await fn()}finally{job.from=from;job.to=to}
+}
+/* fn(item) for each item, giving each a share of the progress in proportion to its size */
+async function bySize(items,size,fn){
+ const total=items.reduce((a,x)=>a+size(x),0)||1;let at=0;
+ for(const x of items){const a=at/total;at+=size(x);await share(a,at/total,()=>fn(x))}
+}
+/* Conversions that record every word (word list, report, save); screen updates are not recorded */
+async function recording(fn){REC=new Map();try{return{res:await fn(),rec:REC}}finally{REC=null;REC_N=1}}
 const quiet=fn=>{const r=REC;REC=null;try{return fn()}finally{REC=r}};
 
 /* UI */
-let docBuf=null,docName='';
+let docBuf=null,docName='',docRest='',docWords=0; /* docRest: text of a large file beyond what the boxes show */
+const PREVIEW=50000;
+function cutAt(s){
+ if(s.length<=PREVIEW)return s.length;
+ let i=s.lastIndexOf('\n',PREVIEW);
+ if(i<PREVIEW/2)i=Math.max(s.lastIndexOf(' ',PREVIEW),s.lastIndexOf('\t',PREVIEW));
+ return i>0?i+1:PREVIEW;
+}
+/* forgets the open file */
+function dropFile(){stopScan();docBuf=null;docRest='';pasted=false;$('in').readOnly=false}
+/* A very long paste is handled like an opened file: the boxes show only the first part */
+const BIGTEXT=2e5;
+let pasted=false;
+function bigPaste(s){
+ const i=$('in'),all=docRest?s:i.value.slice(0,i.selectionStart)+s+i.value.slice(i.selectionEnd);
+ if(all.length<=BIGTEXT){
+  if(!docRest)return false;
+  dropFile();i.value=all;$('st').textContent='';run();autoDetectTyped();return true; /* replaces a file shown in part */
+ }
+ openFile(new File([all],'Pasted text.txt',{type:'text/plain'}),true);
+ return true;
+}
+/* the output box, followed by the rest of a file too large to show in it */
+async function outputText(){
+ const shown=$('out').value;if(!docRest)return shown;
+ const f=fromS.value,t=toS.value,rest=docRest;stopScan();
+ try{return shown+await runJob('Converting the whole text…',()=>convLong(rest,f,t))}
+ finally{resume()}
+}
 const fromS=$('from'),toS=$('to');
 for(const k in NM){fromS.add(new Option(NM[k],k));toS.add(new Option(NM[k],k))}
 fromS.value='pre';toS.value='uni';
@@ -556,15 +663,17 @@ const tally=s=>{const w=s.split(/\s+/).filter(Boolean).length;return w?w+(w>1?' 
 function showState(){
  const open=!!docBuf,drop=window.matchMedia&&matchMedia('(pointer:fine)').matches;
  $('inlabel').textContent=NM[fromS.value];$('outlabel').textContent=NM[toS.value];
- $('incount').textContent=tally($('in').value);$('outcount').textContent=tally($('out').value);
+ $('incount').textContent=docRest?'First part shown, of '+num(docWords)+' words':tally($('in').value);
+ $('outcount').textContent=docRest?'First part shown':tally($('out').value);
  $('filebar').classList.toggle('loaded',open);$('closefile').hidden=!open;
  $('filename').textContent=open?docName:'Word, Excel, PowerPoint or text file';
- $('filehint').textContent=open?'The whole file is converted, keeping its formatting':'Layout and formatting are kept'+(drop?'. You can also drop a file here.':'');
- $('dllabel').textContent=open?'Save converted':'Save as Word';
+ const file=open&&!pasted;
+ $('filehint').textContent=file?'The whole file is converted, keeping its formatting':open?'The whole text is converted when you save or copy':'Layout and formatting are kept'+(drop?'. You can also drop a file here.':'');
+ $('dllabel').textContent=file?'Save converted':'Save as Word';
  const uni=toS.value==='uni';
- $('savefmt').hidden=open&&TXTX.includes(extOf(docName)); /* text files have no font */
+ $('savefmt').hidden=file&&TXTX.includes(extOf(docName)); /* text files have no font */
  $('ofontbox').hidden=!uni;$('ofontnote').hidden=uni;$('ofontnote').textContent='Font: '+FONT[toS.value];
- $('osize').placeholder=open?'Original':'14';
+ $('osize').placeholder=file?'Original':'14';
 }
 /* ---------- Word by word ---------- */
 const PAGE=200,STEP=100;
@@ -576,33 +685,89 @@ const num=n=>n.toLocaleString();
 const places=n=>num(n)+(n===1?' place':' places');
 const EDGE=/^[।॥,.;:!?'"“”‘’()\-–—…\/]+|[।॥,.;:!?'"“”‘’()\-–—…\/]+$/g;
 const okKey=(o,t)=>NL(t)+'|'+(t==='uni'?o.replace(EDGE,''):o);
-/* warnings for a word: none once marked correct; a corrected word keeps only errors left in its new form */
+/* warnings for a word: none once marked correct; a corrected word keeps only errors left in its new form.
+   Analysing is slow for a large file, so each result is kept until the word or its mark changes. */
+const FLAGS=new Map();
 function flagsOf(w,o,f,t){
- if(okw.has(okKey(o,t)))return{an:[],sp:null};
- const mine=fx[fk(f,t,w)]!==undefined||o!==convTok0(w,f,t);
- return{an:mine?analyze('',o,f,t).filter(a=>a.k==='err'):analyze(w,o,f,t),sp:spell(o,t)};
+ const ok=okw.has(okKey(o,t)),mine=!ok&&(fx[fk(f,t,w)]!==undefined||o!==convTok0(w,f,t));
+ const key=[f,t,$('eng').checked,ok,mine,o].join(' ');
+ let c=FLAGS.get(w);
+ if(!c||c.key!==key){
+  if(FLAGS.size>2e5)FLAGS.clear();
+  FLAGS.set(w,c={key,flags:ok?{an:[],sp:null}:{an:mine?analyze('',o,f,t).filter(a=>a.k==='err'):analyze(w,o,f,t),sp:spell(o,t)}});
+ }
+ return c.flags;
 }
-/* every word of the open file, read once per From/To; the preview holds only part of a large file */
+/* every word of the open file, read once per From/To in the background; the boxes may hold only part of it */
+const scanKey=(f,t)=>f+'>'+t+'|'+JSON.stringify(rules.filter(r=>r.s==='src'));
+const countsOf=rec=>new Map([...rec].map(([w,e])=>[w,e.n]));
 function readFile(){
- const f=fromS.value,t=toS.value,key=f+'>'+t+'|'+JSON.stringify(rules.filter(r=>r.s==='src'));
+ const f=fromS.value,t=toS.value,key=scanKey(f,t);
  if(!scan||scan.buf!==docBuf||scan.key!==key){
-  const mine=scan={buf:docBuf,key,words:null,failed:false},ext=extOf(docName);
-  record(()=>scan===mine?convertFile(mine.buf,ext,f,t):null)
-   .then(x=>{mine.words=new Map([...x.rec].map(([w,e])=>[w,e.n]))},()=>{mine.failed=true})
+  stopScan();
+  const mine=scan={buf:docBuf,key,words:null,failed:false,stopped:false},ext=extOf(docName);
+  mine.job=runJob('Listing the words of '+docName+'…',async()=>{
+   const {rec}=await share(0,.85,()=>recording(()=>convertFile(mine.buf,ext,f,t,true)));
+   const words=countsOf(rec);
+   await share(.85,1,()=>analyseSlices(words));
+   mine.words=words;
+  },true);
+  mine.job.catch(e=>{if(e===CANCELLED)mine.stopped=true;else mine.failed=true})
    .then(()=>{if(scan===mine&&docBuf===mine.buf)renderWords()});
  }
  return scan;
 }
-function textWords(){
- const m=new Map();
- for(const w of applyRules($('in').value,fromS.value,toS.value,'src').split(/\s+/))if(w)m.set(w,(m.get(w)||0)+1);
- return m;
+const reading=()=>!!(docBuf&&scan&&!scan.words&&!scan.failed&&!scan.stopped);
+/* stops reading words for something else; resume() starts it again */
+function stopScan(){if(scan&&scan.job&&!scan.words&&!scan.failed&&!scan.stopped){scan.job.cancel();scan=null}}
+const resume=()=>{if(docBuf&&!scan)renderWords()};
+/* a save or report has read every word, so the list need not read the file again */
+async function keepWords(buf,f,t,rec){
+ if(buf!==docBuf||(scan&&scan.buf===buf&&scan.words))return;
+ const words=countsOf(rec);await analyseSlices(words);
+ scan={buf,key:scanKey(f,t),words,failed:false,stopped:false};renderWords();
 }
+let typed={};
+function textWords(){
+ const text=applyRules($('in').value,fromS.value,toS.value,'src');
+ if(typed.text!==text){
+  const m=new Map();
+  for(const w of text.split(/\s+/))if(w)m.set(w,(m.get(w)||0)+1);
+  typed={text,words:m};
+ }
+ return typed.words;
+}
+/* the analysis of the listed words, kept until a fix, mark or setting changes, so that paging and
+   opening groups are instant */
+let listed={};
+const listKey=()=>[fxVer,fromS.value,toS.value,$('eng').checked,$('num').value].join(' ');
+function analyseWord(w,n,f,t){const o=convTok(w,f,t);return{w,n,o,...flagsOf(w,o,f,t)}}
 function analyseWords(counts){
- const f=fromS.value,t=toS.value;
- return quiet(()=>[...counts].map(([w,n])=>{const o=convTok(w,f,t);return{w,n,o,...flagsOf(w,o,f,t)}}));
+ const key=listKey(),f=fromS.value,t=toS.value;
+ if(listed.counts!==counts||listed.key!==key)listed={counts,key,list:quiet(()=>[...counts].map(([w,n])=>analyseWord(w,n,f,t)))};
+ return listed.list;
+}
+/* the same, a slice at a time, ready for the next analyseWords() */
+async function analyseSlices(counts){
+ for(;;){
+  const key=listKey(),f=fromS.value,t=toS.value,list=[];
+  if(listed.counts===counts&&listed.key===key)return;
+  for(const [w,n] of counts){
+   list.push(quiet(()=>analyseWord(w,n,f,t)));
+   if(list.length%500===0){await progress(list.length/counts.size);if(listKey()!==key)break}
+  }
+  if(listKey()===key){listed={counts,key,list};return}
+ }
 }
 const currentWords=()=>docBuf&&scan&&scan.words?scan.words:textWords();
+/* run() after a fix, mark or setting changed. A long word list is first recounted a slice at a time
+   behind the progress bar; lockIt false leaves the app usable, for edits typed in the list itself. */
+let BIG=5000; /* words */
+function redraw(then=run,lockIt=true){
+ const counts=!docBuf?textWords():scan&&scan.buf===docBuf&&scan.key===scanKey(fromS.value,toS.value)?scan.words:null;
+ if(!counts||counts.size<BIG)return then();
+ runJob('Applying the change…',async()=>{await analyseSlices(counts);then()},!lockIt,true);
+}
 /* flagged words by kind of error: err, then check, then spelling; each kind split where that helps */
 function groupsOf(list){
  const G=new Map();
@@ -633,26 +798,39 @@ function flagBar(G){
 function say(text,canUndo){
  const p=$('wmsg');p.textContent=text;
  if(text&&canUndo)p.append(' ',btn('Undo','Take back the last change',()=>{
-  if(!undo)return;({fx,rules,okw}=undo);undo=null;saveFx();run();say('Undone.');
+  if(!undo)return;({fx,rules,okw}=undo);undo=null;saveFx();redraw(()=>{run();say('Undone.')});
  },'mini'));
 }
 /* applies a change to fixes, rules or marks; keeps the rows in place while typing in them */
+const outputs=()=>new Map(info.map(x=>[x.w,x.o]));
 function change(edit,message,keepRows){
- const before=snapshot(),old=new Map(info.map(x=>[x.w,x.o]));
- const result=quiet(edit);saveFx();undo=before;
- if(keepRows){run(false);refreshRows()}else run();
- const changed=info.reduce((a,x)=>a+(old.has(x.w)&&old.get(x.w)!==x.o?x.n:0),0);
- say(message(changed,result),true);
+ const before=snapshot(),old=outputs();
+ applied(before,old,message,quiet(edit),keepRows);
+}
+function applied(before,old,message,result,keepRows){
+ saveFx();undo=before;
+ redraw(()=>{
+  if(keepRows){run(false);refreshRows()}else run();
+  const changed=info.reduce((a,x)=>a+(old.has(x.w)&&old.get(x.w)!==x.o?x.n:0),0);
+  say(message(changed,result),true);
+ },!keepRows);
 }
 function useSpelling(x){
  if(x.sp.pair)addWordRule(x.sp.pair[0],x.sp.pair[1],toS.value);
  correct(x.w,fromS.value,toS.value,x.sp.to);
 }
 /* buttons are drawn before the last edit in a row, so act on each word as it is now */
-const latest=items=>{const by=new Map(info.map(x=>[x.w,x]));return items.map(x=>by.get(x.w)).filter(Boolean)};
-function correctWords(items){
- const list=latest(items).filter(x=>x.sp);
- change(()=>list.forEach(useSpelling),n=>'Corrected '+places(n)+'.');
+const latest=items=>{const f=fromS.value,t=toS.value;return quiet(()=>items.map(x=>analyseWord(x.w,x.n,f,t)))};
+async function correctWords(items){
+ const list=latest(items).filter(x=>x.sp),message=n=>'Corrected '+places(n)+'.';
+ if(list.length<=200)return change(()=>list.forEach(useSpelling),message);
+ const before=snapshot(),old=outputs(); /* very many words: in slices, with Cancel */
+ try{
+  await runJob('Correcting '+num(list.length)+' words…',async()=>{
+   for(let i=0;i<list.length;i++){quiet(()=>useSpelling(list[i]));if(i%50===49)await progress(i/list.length)}
+  });
+  applied(before,old,message);
+ }catch(e){({fx,rules,okw}=before);saveFx();redraw(()=>{run();say(e===CANCELLED?'Cancelled; nothing was changed.':'Could not correct the words.')})}
 }
 function acceptWords(items){
  const list=latest(items);
@@ -676,7 +854,7 @@ function wordRow(x,skip){
   res.removed?'Removed the correction for '+res.removed.join(', ')+'.':'Saved for this word.',true));
  const b=el('div','rb');
  if(x.an.length||x.sp)b.append(btn('✓','This word is correct',()=>acceptWords([x])));
- b.append(btn('EN','Keep this word as English / undo',()=>{const k=fk(f,t,x.w);if(fx[k]===x.w)delete fx[k];else fx[k]=x.w;saveFx();run()}));
+ b.append(btn('EN','Keep this word as English / undo',()=>{const k=fk(f,t,x.w);if(fx[k]===x.w)delete fx[k];else fx[k]=x.w;saveFx();redraw()}));
  chips(fl,x,skip);r.append(src,i,b);wrap.append(r,fl);
  rowsOnScreen.push({w:x.w,i,fl,skip});
  return wrap;
@@ -713,13 +891,17 @@ function renderWords(){
  $('cwrong').className=$('cright').className=cls(t);
  box.innerHTML='';rowsOnScreen=[];$('pager').hidden=true;
  const file=docBuf?readFile():null;
- if(file&&!file.words&&!file.failed){
+ if(reading()){
   info=[];$('flagbar').style.display='none';$('cfound').textContent='';
   box.append(el('p','st','Reading all words of the file…'));return;
  }
  info=analyseWords(currentWords());
  const G=groupsOf(info);flagBar(G);foundWords();
- if(file&&file.failed)box.append(el('p','st','Could not read the whole file, so only the words in the preview are listed.'));
+ if(file&&file.failed)box.append(el('p','st','Could not read the whole file, so only the words shown in the boxes are listed.'));
+ if(file&&file.stopped){
+  const p=el('p','st','Reading was cancelled, so only the words shown in the boxes are listed. ');
+  p.append(btn('Read all words','Read the whole file',()=>{scan=null;renderWords()},'mini'));box.append(p);
+ }
  if(!info.length){box.append(el('p','st','Words will appear here.'));return}
  if($('onlyflag').checked){
   if(!G.length)box.append(el('p','st','No flagged words.'));
@@ -755,7 +937,7 @@ function foundWords(){
  const {t,wrong}=typedPair(),found=new Map();let n=0;
  if(wrong)for(const x of info)for(const run of partsOf(x.o,t))if(baseOf(run,t,y=>y===wrong)){found.set(run,(found.get(run)||0)+x.n);n+=x.n}
  const list=[...found].sort((a,b)=>b[1]-a[1]);
- $('cfound').textContent=!wrong?'':!n?'Not in the current text. A correction is still saved for later.':
+ $('cfound').textContent=!wrong||reading()?'':!n?'Not in the current text. A correction is still saved for later.':
   'Found in '+places(n)+': '+list.slice(0,8).map(([w,c])=>w+' ×'+num(c)).join(', ')+(list.length>8?' …':'');
 }
 function addTyped(){
@@ -769,12 +951,24 @@ $('cadd').onclick=addTyped;
 $('cwrong').oninput=foundWords;
 $('cright').onkeydown=e=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey)addTyped()};
 
-let tm;$('in').addEventListener('input',()=>{docBuf=null;$('st').textContent='';clearTimeout(tm);tm=setTimeout(run,150)});
-fromS.onchange=toS.onchange=()=>run();$('eng').onchange=$('num').onchange=()=>run();
-$('swap').onclick=()=>{const a=fromS.value;fromS.value=toS.value;toS.value=a;$('in').value=$('out').value;docBuf=null;run()};
-$('clr').onclick=()=>{$('in').value='';$('out').value='';docBuf=null;$('st').textContent='';run()};
-let cc=0;$('clrfx').onclick=()=>{if(!cc){$('clrfx').textContent='Tap again to delete all';cc=setTimeout(()=>{cc=0;$('clrfx').textContent='Clear all saved fixes'},3000);return}clearTimeout(cc);cc=0;$('clrfx').textContent='Clear all saved fixes';fx={};rules=[];okw=new Set();saveFx();run();say('')};
-$('copy').onclick=async()=>{try{await copyText($('out').value);$('st').textContent='Copied.'}catch(e){$('out').select();$('st').textContent='Select and copy the output manually.'}};
+let tm;$('in').addEventListener('input',()=>{dropFile();$('st').textContent='';clearTimeout(tm);tm=setTimeout(run,150)});
+fromS.onchange=toS.onchange=()=>run();$('eng').onchange=$('num').onchange=()=>redraw();
+$('swap').onclick=()=>{const part=!!docRest,a=fromS.value;fromS.value=toS.value;toS.value=a;$('in').value=$('out').value;dropFile();run();
+ if(part)$('st').textContent='Only the part shown was swapped, not the whole file.'};
+$('clr').onclick=()=>{$('in').value='';$('out').value='';dropFile();$('st').textContent='';run()};
+let cc=0;$('clrfx').onclick=()=>{if(!cc){$('clrfx').textContent='Tap again to delete all';cc=setTimeout(()=>{cc=0;$('clrfx').textContent='Clear all saved fixes'},3000);return}clearTimeout(cc);cc=0;$('clrfx').textContent='Clear all saved fixes';fx={};rules=[];okw=new Set();saveFx();redraw(()=>{run();say('')})};
+$('copy').onclick=async()=>{
+ if(busy())return;
+ const whole=!!docRest;
+ /* Android cannot put very long text on the clipboard */
+ if(CAP&&$('out').value.length+docRest.length>4e5){$('st').textContent='This text is too long to copy. Use Save .txt instead.';return}
+ try{await copyText(await outputText());$('st').textContent=whole?'Copied the whole converted text.':'Copied.'}
+ catch(e){
+  if(e===CANCELLED)$('st').textContent='Copy cancelled.';
+  else if(whole)$('st').textContent='Could not copy the whole text. Use Save .txt instead.';
+  else{$('out').select();$('st').textContent='Select and copy the output manually.'}
+ }
+};
 $('up').onclick=()=>$('file').click();
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const XML_NS='http://www.w3.org/XML/1998/namespace';
@@ -874,10 +1068,8 @@ function collectParagraphTokens(node,out){
   }
  }
 }
-async function previewDocx(buf){
- const z=await JSZip.loadAsync(buf),x=await z.file('word/document.xml').async('string');
- const d=new DOMParser().parseFromString(x,'application/xml');
- const lines=[];
+/* the text of one piece of a Word body, a line per paragraph */
+function docxLines(d,lines){
  for(const p of d.getElementsByTagNameNS(W,'p')){
   let s='';
   const walk=node=>{
@@ -895,78 +1087,48 @@ async function previewDocx(buf){
   };
   walk(p);lines.push(s);
  }
- return lines.join('\n');
+}
+async function previewDocx(z,lines){
+ await eachPart(await z.file('word/document.xml').async('string'),'body',d=>docxLines(d,lines));
 }
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-async function procDocx(buf,f,t){
- const z=await JSZip.loadAsync(buf),font=outFont(t),size=outSize(),styleInfo=await parseStyleFonts(z);
- const names=Object.keys(z.files).filter(n=>/^word\/(document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$/.test(n));
- for(const n of names){
-  const d=new DOMParser().parseFromString(await z.file(n).async('string'),'application/xml');
-  for(const p of d.getElementsByTagNameNS(W,'p')){
-   const toks=[];collectParagraphTokens(p,toks);
-   /* Split into contiguous convertible segments separated by breaks or non-convertible runs */
-   const segs=[];let cur=[];
-   const flush=()=>{if(cur.length){segs.push(cur);cur=[]}};
-   for(const tk of toks){
-    if(tk.type==='brk'){flush();continue}
-    const fn=resolveRunFont(tk.r,p,styleInfo);
-    const txt=tk.t.textContent;
-    let ok=true;
-    if(LEG.includes(f)&&fn&&!PRE_F.test(fn))ok=false;
-    if(f==='uni'&&!/[\u0900-\u097F]/.test(txt)&&/[A-Za-z]/.test(txt))ok=false;
-    if(!ok){flush();continue}
-    cur.push({...tk,sig:rPrSignature(tk.r)});
-   }
-   flush();
-   let paraConverted=false;
-   for(const seg of segs){
-    const fullText=seg.map(x=>x.t.textContent).join('');
-    if(f==='uni'&&!/[\u0900-\u097F]/.test(fullText))continue;
-    /* Group adjacent runs that share identical formatting OR are joined mid-word (no whitespace boundary) */
-    const groups=[];let g=[seg[0]];
-    for(let i=1;i<seg.length;i++){
-     const prev=g[g.length-1],curr=seg[i];
-     const prevTxt=prev.t.textContent,currTxt=curr.t.textContent;
-     const hasSpaceBoundary=/\s$/.test(prevTxt)||/^\s/.test(currTxt);
-     if(curr.sig===prev.sig||!hasSpaceBoundary){g.push(curr)}
-     else{groups.push(g);g=[curr]}
-    }
-    groups.push(g);
-    for(const grp of groups){
-     const raw=grp.map(x=>x.t.textContent).join('');
-     if(f==='uni'&&!/[\u0900-\u097F]/.test(raw))continue;
-     const converted=conv(raw,f,t);
-     grp[0].t.textContent=converted;
-     grp[0].t.setAttributeNS(XML_NS,'xml:space','preserve');
-     syncRunFormatting(d,grp[0].r,font,t,size);
-     for(let j=1;j<grp.length;j++){
-      grp[j].t.textContent='';
-      syncRunFormatting(d,grp[j].r,font,t,size);
-     }
-     paraConverted=true;
-    }
-   }
-   /* Update paragraph mark rPr font if paragraph had converted legacy text so line height/spacing stays consistent */
-   if(paraConverted){
-    let pp=getChild(p,'pPr'),prp=getChild(pp,'rPr');
-    if(size){ /* the paragraph mark, which also sizes list numbers */
-     if(!pp){pp=d.createElementNS(W,'w:pPr');p.insertBefore(pp,p.firstChild)}
-     if(!prp){prp=d.createElementNS(W,'w:rPr');pp.insertBefore(prp,getChild(pp,'sectPr')||getChild(pp,'pPrChange'))}
-     setWordSize(d,prp,size);
-    }
-    if(prp){
-     const prf=getChild(prp,'rFonts');
-     if(prf&&(!LEG.includes(f)||PRE_F.test(getFontFromRPr(prp)||''))){
-      for(const a of ['asciiTheme','hAnsiTheme','cstheme','eastAsiaTheme'])prf.removeAttributeNS(W,a);
-      for(const a of ['ascii','hAnsi','cs','eastAsia'])prf.setAttributeNS(W,'w:'+a,font);
-     }
-    }
+/* converts one piece of a Word part; true if it changed. dry: only record the words */
+function convDocx(d,f,t,o,dry){
+ let changed=false;
+ for(const p of d.getElementsByTagNameNS(W,'p')){
+  const toks=[];collectParagraphTokens(p,toks);
+  const converted=convGroups(toks,f,t,{space:true,
+   fontOf:tk=>resolveRunFont(tk.r,p,o.styles),sigOf:tk=>rPrSignature(tk.r),
+   onRun:tk=>{if(!dry)syncRunFormatting(d,tk.r,o.font,t,o.size)}});
+  if(!converted||dry)continue;
+  changed=true;
+  /* Update paragraph mark rPr font if paragraph had converted legacy text so line height/spacing stays consistent */
+  let pp=getChild(p,'pPr'),prp=getChild(pp,'rPr');
+  if(o.size){ /* the paragraph mark, which also sizes list numbers */
+   if(!pp){pp=d.createElementNS(W,'w:pPr');p.insertBefore(pp,p.firstChild)}
+   if(!prp){prp=d.createElementNS(W,'w:rPr');pp.insertBefore(prp,getChild(pp,'sectPr')||getChild(pp,'pPrChange'))}
+   setWordSize(d,prp,o.size);
+  }
+  if(prp){
+   const prf=getChild(prp,'rFonts');
+   if(prf&&(!LEG.includes(f)||PRE_F.test(getFontFromRPr(prp)||''))){
+    for(const a of ['asciiTheme','hAnsiTheme','cstheme','eastAsiaTheme'])prf.removeAttributeNS(W,a);
+    for(const a of ['ascii','hAnsi','cs','eastAsia'])prf.setAttributeNS(W,'w:'+a,o.font);
    }
   }
-  z.file(n,new XMLSerializer().serializeToString(d));
  }
- return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
+ return changed;
+}
+async function procDocx(z,f,t,dry){
+ const o={font:outFont(t),size:outSize(),styles:await parseStyleFonts(z)},parts=[];
+ for(const n of Object.keys(z.files).filter(n=>/^word\/(document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$/.test(n)))
+  parts.push({n,s:await z.file(n).async('string')});
+ await bySize(parts,x=>x.s.length,async x=>{
+  const kind=x.n.slice(5).replace(/\d*\.xml$/,'');
+  const s=await eachPart(x.s,{document:'body',header:'hdr',footer:'ftr'}[kind]||kind,d=>convDocx(d,f,t,o,dry));
+  if(s!==x.s)z.file(x.n,s);
+ });
+ return null;
 }
 async function buildDocx(text,font,size){
  const z=new JSZip(),H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -974,7 +1136,7 @@ async function buildDocx(text,font,size){
  z.file('_rels/.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
  const ps=text.split('\n').map(l=>'<w:p><w:r><w:rPr><w:rFonts w:ascii="'+font+'" w:hAnsi="'+font+'" w:cs="'+font+'" w:eastAsia="'+font+'"/><w:sz w:val="'+(size||14)*2+'"/><w:szCs w:val="'+(size||14)*2+'"/></w:rPr><w:t xml:space="preserve">'+esc(l)+'</w:t></w:r></w:p>').join('');
  z.file('word/document.xml',H+'<w:document xmlns:w="'+W+'"><w:body>'+ps+'</w:body></w:document>');
- return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});
+ return zipped(z,MIME.docx);
 }
 function loadJSZip(){return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jszip@3.10.2/dist/jszip.min.js';s.onload=res;s.onerror=()=>rej(new Error('Could not load the zip library'));document.head.appendChild(s)})}
 async function saveFile(filename,data,mimeType){
@@ -1001,6 +1163,73 @@ const xparse=s=>{const d=new DOMParser().parseFromString(s,'application/xml');if
 const xser=d=>{const s=new XMLSerializer().serializeToString(d);return /^<\?xml/.test(s)?s:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+s};
 const numOf=n=>+((n.match(/(\d+)\.xml$/)||[0,0])[1]);
 const byNum=(z,re)=>Object.keys(z.files).filter(n=>re.test(n)).sort((a,b)=>numOf(a)-numOf(b));
+
+/* ---------- Large XML parts, a piece at a time ----------
+   A part is cut between the child elements of one container (w:body, sheetData…), and between the rows,
+   cells and paragraphs of tables, which can be as long as the whole document. A piece is parsed with the
+   enclosing tags put around it, so only one piece is a tree in memory and the page stays responsive. */
+let PART=1<<18; /* characters per piece */
+const XTAG=/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<[^<>"']*(?:(?:"[^"]*"|'[^']*')[^<>"']*)*>/g;
+const DEEP=new Set(['tbl','tr','tc','sdt','sdtContent','customXml']); /* may be cut inside */
+const local=q=>q.slice(q.indexOf(':')+1);
+async function splitXml(s,name){
+ const outer=[],inner=[],parts=[],tags=new RegExp(XTAG.source,'g');let head=0,from=0,first=[],ended=false,n=0,m;
+ /* before/after: the tags that are open where the piece starts and ends */
+ const cut=to=>{parts.push({text:s.slice(from,to),before:first.map(e=>e.tag),after:inner.map(e=>'</'+e.q+'>').reverse()});from=to;first=inner.slice()};
+ while((m=tags.exec(s))){
+  if(!(++n%2e4))await progress(); /* scanning a very large part takes a while too */
+  const tag=m[0],close=tag[1]==='/',empty=tag[tag.length-2]==='/';
+  if(tag[1]==='!'||tag[1]==='?')continue;
+  const q=close?'':tag.slice(1,tag.search(/[\s/>]/));
+  if(!head){ /* still looking for the container */
+   if(close)outer.pop();
+   else if(!empty){outer.push(q);if(local(q)===name)head=from=tags.lastIndex}
+   continue;
+  }
+  if(close){
+   if(!inner.length){
+    if(m.index>from||!parts.length)cut(m.index);
+    return{head:s.slice(0,head),parts,end:outer.reverse().map(x=>'</'+x+'>').join(''),tail:s.slice(m.index)};
+   }
+   inner.pop();ended=true;continue;
+  }
+  /* only between two elements, so that no enclosing tag is left empty */
+  if(ended&&m.index-from>=PART&&inner.every(e=>DEEP.has(local(e.q))))cut(m.index);
+  if(!empty)inner.push({tag,q});
+  ended=empty;
+ }
+ return{head:'',parts:[{text:s,before:[],after:[]}],end:'',tail:''}; /* no such container: handle it whole */
+}
+/* the converted text of a piece: the container's contents without the added enclosing tags */
+function innerXml(x,name,p){
+ const m=new RegExp('<((?:[\\w.-]+:)?'+name+')(?=[\\s/>])(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>').exec(x);
+ let a=m.index+m[0].length,b=x.lastIndexOf('</'+m[1]+'>');
+ XTAG.lastIndex=a;
+ for(let i=0;i<p.before.length;i++){XTAG.exec(x);a=XTAG.lastIndex}
+ for(let i=0;i<p.after.length;i++)b=x.lastIndexOf('</',b-1);
+ return x.slice(a,b);
+}
+const STOP=Symbol();
+/* fn(doc) handles one piece; pieces for which it returns true are written back.
+   Returns the new text, or s itself if nothing changed. */
+async function eachPart(s,name,fn){
+ const {head,parts,end,tail}=await splitXml(s,name),out=parts.map(p=>p.text);let changed=false;
+ for(let i=0;i<parts.length;i++){
+  const p=parts[i],d=xparse(head+p.before.join('')+p.text+p.after.join('')+end),r=fn(d);
+  if(r===STOP)break;
+  if(r){const x=xser(d);out[i]=head?innerXml(x,name,p):x;changed=true}
+  await progress((i+1)/parts.length);
+ }
+ return changed?head+out.join('')+tail:s;
+}
+/* The compressor says nothing while it works on a large part, so the bar just keeps moving.
+   Cancel does not wait for it to finish. */
+function zipped(z,type){
+ const job=current,made=z.generateAsync({type:'blob',mimeType:type,compression:'DEFLATE'});
+ if(!job)return made;
+ job.packing=true;showJob();
+ return Promise.race([made,job.stopped]).finally(()=>{job.packing=false;if(current===job)showJob()});
+}
 
 /* Shared engine: converts the runs of one paragraph/string, merging runs split mid-word, never crossing breaks */
 function convGroups(toks,f,t,o){
@@ -1107,7 +1336,7 @@ function procChart(d,f,t,any){
 }
 
 /* ---------- PowerPoint ---------- */
-async function procPptx(z,f,t){
+async function procPptx(z,f,t,dry){
  const theme=await themeFonts(z);let defFont=theme.min,count=0;
  if(LEG.includes(f)){
   for(const n of Object.keys(z.files).filter(x=>/^ppt\/(slideMasters|slideLayouts)\/[^\/]+\.xml$/.test(x))){
@@ -1117,18 +1346,20 @@ async function procPptx(z,f,t){
   }
  }
  const names=Object.keys(z.files).filter(n=>/^ppt\/(slides\/slide|notesSlides\/notesSlide|slideLayouts\/slideLayout|slideMasters\/slideMaster|notesMasters\/notesMaster|handoutMasters\/handoutMaster|charts\/chart|diagrams\/data|diagrams\/drawing)\d+\.xml$/.test(n));
- for(const n of names){
+ for(const [i,n] of names.entries()){
   const d=xparse(await z.file(n).async('string'));
   const strict=/\/(slideLayouts|slideMasters|notesMasters|handoutMasters)\//.test(n);
   let any=procDML(d,f,t,{theme,defFont,strict,size:/\/charts\//.test(n)?null:outSize()});
   if(/\/charts\//.test(n))any=procChart(d,f,t,any);
-  if(any){z.file(n,xser(d));count++}
+  if(any){if(!dry)z.file(n,xser(d));count++}
+  await progress((i+1)/names.length);
  }
  return count;
 }
 async function previewPptx(z){
- const out=[];
- for(const n of byNum(z,/^ppt\/slides\/slide\d+\.xml$/)){
+ const out=[],names=byNum(z,/^ppt\/slides\/slide\d+\.xml$/);
+ for(const [i,n] of names.entries()){
+  await progress(i/names.length);
   const d=xparse(await z.file(n).async('string')),ls=[];
   for(const p of d.getElementsByTagNameNS(A_NS,'p')){
    let s='';
@@ -1150,11 +1381,11 @@ const sstTokens=si=>{
  const te=kids(si,'t')[0];return te?[{type:'t',t:te,r:null}]:[];
 };
 const plainSi=si=>[...si.getElementsByTagNameNS(S_NS,'t')].filter(e=>e.parentNode.localName!=='rPh').map(e=>e.textContent).join('');
-async function procXlsx(z,f,t){
+async function procXlsx(z,f,t,dry){
  const font=outFont(t),size=outSize(),theme=await themeFonts(z);let count=0;
  const setSz=el=>{if(!size)return;let s=kids(el,'sz')[0];if(!s){s=el.ownerDocument.createElementNS(S_NS,'sz');el.appendChild(s)}s.setAttribute('val',size)};
  const sheets=[];
- for(const n of byNum(z,/^xl\/worksheets\/sheet\d+\.xml$/))sheets.push({n,d:xparse(await z.file(n).async('string'))});
+ for(const n of byNum(z,/^xl\/worksheets\/sheet\d+\.xml$/))sheets.push({n,s:await z.file(n).async('string')});
  const sf=z.file('xl/styles.xml'),sd=sf?xparse(await sf.async('string')):null;
  const fontsEl=sd&&sd.getElementsByTagNameNS(S_NS,'fonts')[0],xfsEl=sd&&sd.getElementsByTagNameNS(S_NS,'cellXfs')[0];
  const fonts=fontsEl?kids(fontsEl,'font'):[],xfs=xfsEl?kids(xfsEl,'xf'):[];
@@ -1175,11 +1406,13 @@ async function procXlsx(z,f,t){
   sc.set(o,xfs.length-1);return xfs.length-1;
  };
  const cellFont=new Map(),uses=new Map();
- for(const sh of sheets)for(const c of sh.d.getElementsByTagNameNS(S_NS,'c')){
-  if(c.getAttribute('t')!=='s')continue;
-  const v=getChild(c,'v');if(!v)continue;
-  const i=+v.textContent;uses.set(i,(uses.get(i)||0)+1);if(!cellFont.has(i))cellFont.set(i,fname(+c.getAttribute('s')||0));
- }
+ await share(0,.3,()=>bySize(sheets,x=>x.s.length,x=>eachPart(x.s,'sheetData',d=>{
+  for(const c of d.getElementsByTagNameNS(S_NS,'c')){
+   if(c.getAttribute('t')!=='s')continue;
+   const v=getChild(c,'v');if(!v)continue;
+   const i=+v.textContent;uses.set(i,(uses.get(i)||0)+1);if(!cellFont.has(i))cellFont.set(i,fname(+c.getAttribute('s')||0));
+  }
+ })));
  const xo=(cf,strict)=>({font,strict,space:true,
   fontOf:tk=>{const rp=tk.r&&getChild(tk.r,'rPr'),rf=rp&&kids(rp,'rFont')[0];return (rf&&rf.getAttribute('val'))||cf||''},
   sigOf:tk=>{const rp=tk.r&&getChild(tk.r,'rPr');if(!rp)return '';let s='';
@@ -1189,32 +1422,39 @@ async function procXlsx(z,f,t){
    rf.setAttribute('val',font);setSz(rp);for(const g of ['scheme','family','charset'])kids(rp,g).forEach(e=>rp.removeChild(e))}});
  const joined=toks=>toks.map(x=>x.t.textContent).join('');
  const strMap=new Map(),convIdx=new Set();
- const sstF=z.file('xl/sharedStrings.xml');let sstD=null;
+ const sstF=z.file('xl/sharedStrings.xml');
  if(sstF){
-  sstD=xparse(await sstF.async('string'));
-  kids(sstD.documentElement,'si').forEach((si,i)=>{
-   const tk=sstTokens(si),before=joined(tk);
-   REC_N=uses.get(i)||1;
-   if(convGroups(tk,f,t,xo(cellFont.get(i),false))){convIdx.add(i);strMap.set(before,joined(tk))}
-   REC_N=1;
-  });
- }
- for(const sh of sheets){
-  let ch=false;
-  for(const c of sh.d.getElementsByTagNameNS(S_NS,'c')){
-   const ty=c.getAttribute('t'),s0=+c.getAttribute('s')||0;let hit=false;
-   if(ty==='s'){const v=getChild(c,'v');hit=!!v&&convIdx.has(+v.textContent)}
-   else if(ty==='inlineStr'){const is=getChild(c,'is');
-    if(is){const tk=sstTokens(is),before=joined(tk);hit=convGroups(tk,f,t,xo(fname(s0),false));if(hit)strMap.set(before,joined(tk))}}
-   if(hit){
-    c.setAttribute('s',styleFor(s0));ch=true;
-    /* Let Excel refit the row to the new size, unless its height was set by hand */
-    const row=c.parentNode;if(size&&!/^(1|true)$/.test(row.getAttribute('customHeight')||''))row.removeAttribute('ht');
+  const s=await sstF.async('string');let i=0;
+  const out=await share(.3,.6,()=>eachPart(s,'sst',d=>{
+   let changed=false;
+   for(const si of kids(d.documentElement,'si')){
+    const tk=sstTokens(si),before=joined(tk);
+    REC_N=uses.get(i)||1;
+    if(convGroups(tk,f,t,xo(cellFont.get(i),false))){convIdx.add(i);strMap.set(before,joined(tk));changed=true}
+    REC_N=1;i++;
    }
-  }
-  if(ch){z.file(sh.n,xser(sh.d));count++}
+   return changed&&!dry;
+  }));
+  if(out!==s)z.file('xl/sharedStrings.xml',out);
  }
- if(convIdx.size)z.file('xl/sharedStrings.xml',xser(sstD));
+ await share(.6,1,()=>bySize(sheets,x=>x.s.length,async sh=>{
+  const s=await eachPart(sh.s,'sheetData',d=>{
+   let ch=false;
+   for(const c of d.getElementsByTagNameNS(S_NS,'c')){
+    const ty=c.getAttribute('t'),s0=+c.getAttribute('s')||0;let hit=false;
+    if(ty==='s'){const v=getChild(c,'v');hit=!!v&&convIdx.has(+v.textContent)}
+    else if(ty==='inlineStr'){const is=getChild(c,'is');
+     if(is){const tk=sstTokens(is),before=joined(tk);hit=convGroups(tk,f,t,xo(fname(s0),false));if(hit)strMap.set(before,joined(tk))}}
+    if(hit&&!dry){
+     c.setAttribute('s',styleFor(s0));ch=true;
+     /* Let Excel refit the row to the new size, unless its height was set by hand */
+     const row=c.parentNode;if(size&&!/^(1|true)$/.test(row.getAttribute('customHeight')||''))row.removeAttribute('ht');
+    }
+   }
+   return ch;
+  });
+  if(s!==sh.s){z.file(sh.n,s);count++}
+ }));
  if(sc.size)z.file('xl/styles.xml',xser(sd));
  /* Comments / notes */
  for(const n of Object.keys(z.files).filter(x=>/^xl\/comments\d*\.xml$/.test(x))){
@@ -1242,20 +1482,22 @@ async function procXlsx(z,f,t){
 }
 async function previewXlsx(z){
  const sst=[],sf=z.file('xl/sharedStrings.xml');
- if(sf)kids(xparse(await sf.async('string')).documentElement,'si').forEach(si=>sst.push(plainSi(si)));
+ if(sf)await eachPart(await sf.async('string'),'sst',d=>{kids(d.documentElement,'si').forEach(si=>sst.push(plainSi(si)))});
  const out=[];let rows=0;
  for(const n of byNum(z,/^xl\/worksheets\/sheet\d+\.xml$/)){
-  const d=xparse(await z.file(n).async('string'));
-  for(const r of d.getElementsByTagNameNS(S_NS,'row')){
-   const cells=[];
-   for(const c of kids(r,'c')){
-    const ty=c.getAttribute('t');let s='';
-    if(ty==='s'){const v=getChild(c,'v');s=v?(sst[+v.textContent]||''):''}
-    else if(ty==='inlineStr'){const is=getChild(c,'is');s=is?plainSi(is):''}
-    if(s)cells.push(s);
+  await eachPart(await z.file(n).async('string'),'sheetData',d=>{
+   for(const r of d.getElementsByTagNameNS(S_NS,'row')){
+    if(rows>=400)return STOP;
+    const cells=[];
+    for(const c of kids(r,'c')){
+     const ty=c.getAttribute('t');let s='';
+     if(ty==='s'){const v=getChild(c,'v');s=v?(sst[+v.textContent]||''):''}
+     else if(ty==='inlineStr'){const is=getChild(c,'is');s=is?plainSi(is):''}
+     if(s)cells.push(s);
+    }
+    if(cells.length){out.push(cells.join('\t'));rows++}
    }
-   if(cells.length){out.push(cells.join('\t'));if(++rows>=400)break}
-  }
+  });
   out.push('');if(rows>=400)break;
  }
  return out.join('\n').trim();
@@ -1281,70 +1523,109 @@ function encodeTxt(s,t){
 
 /* ---------- Upload / convert / download ---------- */
 const extOf=n=>(n.split('.').pop()||'').toLowerCase();
-async function convertFile(buf,ext,f,t){
+/* dry: only record the words, without writing a file */
+async function convertFile(buf,ext,f,t,dry){
  if(TXTX.includes(ext)){
-  const r=encodeTxt(conv(decodeTxt(buf),f,t),t);
+  const s=await convLong(decodeTxt(buf),f,t);
+  if(dry)return{blob:null,n:null};
+  const r=encodeTxt(s,t);
   return{blob:new Blob([r.data],{type:MIME[ext]}),n:null,enc:r.enc};
  }
  if(typeof JSZip==='undefined')await loadJSZip();
- if(ext==='docx')return{blob:await procDocx(buf,f,t),n:null};
  const z=await JSZip.loadAsync(buf);
- const n=ext==='xlsx'?await procXlsx(z,f,t):await procPptx(z,f,t);
- return{blob:await z.generateAsync({type:'blob',mimeType:MIME[ext],compression:'DEFLATE'}),n};
+ const n=await share(0,dry?1:.8,()=>(ext==='docx'?procDocx:ext==='xlsx'?procXlsx:procPptx)(z,f,t,dry));
+ return{blob:dry?null:await share(.8,1,()=>zipped(z,MIME[ext])),n};
 }
-async function openFile(f){
+const why=e=>/memory|allocation|invalid (string|array) length/i.test(e&&e.message)?' The file is too large for this device.':'';
+async function openFile(f,isPaste){
+ if(busy())return;
  const ext=extOf(f.name);
+ if(['doc','xls','ppt'].includes(ext)){$('st').textContent='Old .'+ext+' files cannot be read. Open it in Office, choose Save As .'+ext+'x, then open that.';return}
+ stopScan();
  try{
-  if(['doc','xls','ppt'].includes(ext)){$('st').textContent='Old .'+ext+' files cannot be read. Open it in Office, choose Save As .'+ext+'x, then open that.';return}
   if(!['docx','xlsx','pptx'].concat(TXTX).includes(ext))throw new Error('type');
-  const buf=await f.arrayBuffer();let prev='',info='';
-  if(TXTX.includes(ext)){prev=decodeTxt(buf);if(prev.length>100000){prev=prev.slice(0,100000);info=' Preview shows the first 100,000 characters; Saving converts everything.'}}
-  else{
-   if(typeof JSZip==='undefined')await loadJSZip();
-   const z=await JSZip.loadAsync(buf);
-   prev=ext==='docx'?await previewDocx(buf):ext==='xlsx'?await previewXlsx(z):await previewPptx(z);
-   if(ext==='xlsx'&&prev.split('\n').length>=400)info=' Preview shows the first rows only; Saving converts the whole workbook.';
-  }
-  let dm='';if($('autodet').checked){try{dm=applyDetect(await detectFonts(buf,ext))}catch(e){}}
-  docBuf=buf;docName=f.name;$('in').value=prev;run();
-  $('st').textContent='Loaded '+f.name+'. '+(dm?dm+' ':'')+'Press Save converted to convert the whole file; its layout, breaks and formatting are kept.'+info;
- }catch(err){docBuf=null;showState();$('st').textContent='Could not read that file. Use .docx, .xlsx, .pptx, .txt, .csv or .tsv.'}
+  const auto=$('autodet').checked;
+  const {buf,text,det,info}=await runJob('Opening '+f.name+'…',async()=>{
+   const buf=await f.arrayBuffer();let text='',det=null,info='';
+   const detect=async lines=>{if(auto)try{det=await detectFonts(buf,ext,lines)}catch(e){if(e===CANCELLED)throw e}};
+   if(TXTX.includes(ext)){text=decodeTxt(buf);await detect()}
+   else{
+    if(typeof JSZip==='undefined')await loadJSZip();
+    const z=await JSZip.loadAsync(buf);
+    if(ext==='docx'){ /* detection reads the whole body, so it collects the preview on the way */
+     const lines=[];await detect(lines);
+     if(!det){lines.length=0;await previewDocx(z,lines)}
+     text=lines.join('\n');
+    }else{
+     text=await share(0,.5,()=>ext==='xlsx'?previewXlsx(z):previewPptx(z));
+     if(ext==='xlsx'&&text.split('\n').length>=400)info=' Preview shows the first rows only; Saving converts the whole workbook.';
+     await share(.5,1,()=>detect());
+    }
+   }
+   return{buf,text,det,info};
+  });
+  const dm=det?applyDetect(det):'';
+  dropFile();docBuf=buf;docName=f.name;pasted=!!isPaste;
+  const end=cutAt(text);docRest=text.slice(end);docWords=docRest?(text.match(/\S+/g)||[]).length:0;
+  $('in').value=text.slice(0,end);$('in').readOnly=!!docRest;
+  run();
+  const part=!docRest?'':ext==='xlsx'?' The boxes show only the first part.':' The boxes show only the first part of this large file; Copy and Save .txt include all of it.';
+  $('st').textContent=isPaste?'Loaded the pasted text. '+(dm?dm+' ':'')+'The text is very long, so the boxes show only the first part. Copy, Save as Word and Save .txt include all of it.'
+   :'Loaded '+f.name+'. '+(dm?dm+' ':'')+'Press Save converted to convert the whole file; its layout, breaks and formatting are kept.'+part+info;
+ }catch(err){
+  if(err===CANCELLED){$('st').textContent='Opening cancelled.';resume();return}
+  $('st').textContent='Could not read that file. Use .docx, .xlsx, .pptx, .txt, .csv or .tsv.'+why(err);
+  resume(); /* a file that was already open stays open */
+ }
 }
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)await openFile(f)};
 $('dl').onclick=async()=>{
+ if(busy())return;
  const f=fromS.value,t=toS.value;
  try{
   if(!docBuf&&!$('out').value.trim()){$('st').textContent='Nothing to save yet. Enter text or open a file first.';return}
   $('st').textContent='Preparing file…';
   let blob,name,extra='';
-  if(docBuf){
-   const buf=docBuf,ext=extOf(docName),{res:r,rec}=await record(()=>convertFile(buf,ext,f,t));makeReport(rec,f,t,docName);
-   blob=r.blob;name=docName.replace(/\.[^.]+$/,'')+'-'+t+'.'+ext;
+  const file=docBuf&&!pasted; /* pasted text is saved as a new Word file */
+  if(file){
+   const buf=docBuf,doc=docName,ext=extOf(doc);stopScan();
+   const r=await runJob('Saving '+doc+'…',async()=>{
+    const {res,rec}=await share(0,.85,()=>recording(()=>convertFile(buf,ext,f,t)));
+    await share(.85,.95,()=>makeReport(rec,f,t,doc));
+    await share(.95,1,()=>keepWords(buf,f,t,rec));
+    return res;
+   });
+   blob=r.blob;name=doc.replace(/\.[^.]+$/,'')+'-'+t+'.'+ext;
    if(r.n===0)extra=' No text matching the From setting was found, so nothing was changed. Check the From font.';
    if(r.enc==='ANSI')extra=' Saved as ANSI so legacy apps read it; set the text font to '+FONT[t]+' to view it.';
   }else{
    if(typeof JSZip==='undefined')await loadJSZip();
-   blob=await buildDocx($('out').value,outFont(t),outSize());name='nepali-text-'+t+'.docx';
+   const shown=$('out').value,rest=docRest; /* the rest of a very long paste is converted first */
+   if(rest)stopScan();
+   blob=await runJob('Saving…',async()=>buildDocx(rest?shown+await share(0,.7,()=>convLong(rest,f,t)):shown,outFont(t),outSize()));
+   name='nepali-text-'+t+'.docx';
   }
   await saveFile(name,blob,blob.type);
-  $('st').textContent='Saved '+name+'.'+extra+(docBuf?' The original-vs-converted report is ready under Report.':'');
- }catch(err){const c=err&&err.code,m=err&&err.message;$('st').textContent=c==='declined'?'Save cancelled.':'Save failed: '+(c||'')+' '+(m||String(err))}
+  $('st').textContent='Saved '+name+'.'+extra+(file?' The original-vs-converted report is ready under Report.':'');
+ }catch(err){const c=err&&err.code,m=err&&err.message;$('st').textContent=c==='declined'||c==='cancelled'?'Save cancelled.':'Save failed: '+(c||'')+' '+(m||String(err))+why(err)}
+ finally{resume()}
 };
 $('dltxt').onclick=async()=>{
- if(docBuf&&TXTX.includes(extOf(docName))){$('dl').onclick();return}
- const t=toS.value,s=$('out').value;
+ if(busy())return;
+ if(docBuf&&!pasted&&TXTX.includes(extOf(docName))){$('dl').onclick();return}
+ const t=toS.value;
  try{
-  if(!s.trim()){$('st').textContent='Nothing to save yet.';return}
-  const r=encodeTxt(s.replace(/\r?\n/g,'\r\n'),t),name='nepali-text-'+t+'.txt';
+  if(!$('out').value.trim()){$('st').textContent='Nothing to save yet.';return}
+  const r=encodeTxt((await outputText()).replace(/\r?\n/g,'\r\n'),t),name='nepali-text-'+t+'.txt';
   await saveFile(name,new Blob([r.data],{type:MIME.txt}),MIME.txt);
   $('st').textContent='Saved '+name+(r.enc==='ANSI'?' (ANSI; set the text font to '+FONT[t]+' to view it).':'.');
- }catch(err){$('st').textContent=err&&err.code==='declined'?'Save cancelled.':'Save failed: '+((err&&(err.code||err.message))||err)}
+ }catch(err){const c=err&&err.code;$('st').textContent=c==='declined'||c==='cancelled'?'Save cancelled.':'Save failed: '+((err&&(err.code||err.message))||err)}
 };
 
 /* Saved fixes & rules */
 const msg=m=>{$('fxmsg').textContent=m};
 function renderFixes(){const b=$('fixlist');b.innerHTML='';
- const add=(label,del)=>{const r=document.createElement('div');r.className='fx';const sp=document.createElement('span');sp.textContent=label;const x=document.createElement('button');x.textContent='\u00d7';x.title='Delete';x.onclick=()=>{del();saveFx();run()};r.append(sp,x);b.append(r)};
+ const add=(label,del)=>{const r=document.createElement('div');r.className='fx';const sp=document.createElement('span');sp.textContent=label;const x=document.createElement('button');x.textContent='\u00d7';x.title='Delete';x.onclick=()=>{del();saveFx();redraw()};r.append(sp,x);b.append(r)};
  Object.keys(fx).slice(0,300).forEach(k=>{const i=k.indexOf('|'),d=k.slice(0,i),w=k.slice(i+1);add('['+d.replace('>','\u2192')+'] '+w+'  \u2192  '+fx[k],()=>delete fx[k])});
  const older=Math.max(0,rules.length-300); /* bulk corrections can make many; this list is redrawn often */
  rules.forEach((r,i)=>i<older||add((r.s==='word'?'[word, '+(r.d==='uni'?'Unicode':'legacy')+' output] ':'[rule '+r.d.replace('>','\u2192')+', '+(r.s==='out'?'output':'input')+'] ')+r.f+'  \u2192  '+r.r,()=>rules.splice(i,1)));
@@ -1352,18 +1633,18 @@ function renderFixes(){const b=$('fixlist');b.innerHTML='';
  if(okw.size)add(okw.size+' word(s) marked correct (\u00d7 warns about them again)',()=>okw.clear());
  if(!b.children.length)b.innerHTML='<p class="st">No saved fixes yet.</p>'}
 $('radd').onclick=()=>{const f=$('rf').value;if(!f){msg('Type the text to find.');return}
- rules.push({d:NL(fromS.value)+'>'+NL(toS.value),s:$('rs').value,f,r:$('rr').value});saveFx();$('rf').value=$('rr').value='';run();msg('Rule saved for '+NL(fromS.value)+' \u2192 '+NL(toS.value)+'.')};
+ rules.push({d:NL(fromS.value)+'>'+NL(toS.value),s:$('rs').value,f,r:$('rr').value});saveFx();$('rf').value=$('rr').value='';redraw();msg('Rule saved for '+NL(fromS.value)+' \u2192 '+NL(toS.value)+'.')};
 $('svedits').onclick=()=>{const f=fromS.value,t=toS.value,tk=x=>x.split(/\s+/).filter(Boolean);
  const ins=tk($('in').value),cur=tk(quiet(()=>conv($('in').value,f,t))),ed=tk($('out').value);
  if(ed.length!==cur.length||ins.length!==cur.length){msg('Your edit changed the number of words, so it cannot be matched. Fix words one by one in the list above, or add a rule.');return}
- let n=0;quiet(()=>ed.forEach((e,i)=>{if(e!==cur[i]){correct(ins[i],f,t,e);n++}}));saveFx();run();msg(n?n+' fix(es) saved and applied.':'No changes found in the output.')};
+ let n=0;quiet(()=>ed.forEach((e,i)=>{if(e!==cur[i]){correct(ins[i],f,t,e);n++}}));saveFx();redraw();msg(n?n+' fix(es) saved and applied.':'No changes found in the output.')};
 $('fxexp').onclick=async()=>{try{await saveFile('nepali-converter-fixes.json',JSON.stringify({fixes:fx,rules,ok:[...okw]},null,1),'application/json');msg('Fixes exported.')}catch(e){msg(e&&e.code==='declined'?'Export cancelled.':'Export failed: '+(e&&(e.code||e.message)||e))}};
 $('fximp').onclick=()=>$('fxfile').click();
 $('fxfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());let n=0;
  for(const k in (j.fixes||{})){if(typeof j.fixes[k]==='string'){fx[k]=j.fixes[k];n++}}
  for(const r of (j.rules||[]))if(r&&r.f&&r.d&&!rules.some(x=>x.d===r.d&&x.s===r.s&&x.f===r.f)){rules.push({d:r.d,s:r.s==='src'||r.s==='word'?r.s:'out',f:String(r.f),r:String(r.r||'')});n++}
  for(const w of (j.ok||[]))if(typeof w==='string'&&!okw.has(w)){okw.add(w);n++}
- saveFx();run();msg(n+' item(s) imported.')}catch(err){msg('That file is not a valid fixes file.')}e.target.value=''};
+ saveFx();redraw();msg(n+' item(s) imported.')}catch(err){msg('That file is not a valid fixes file.')}e.target.value=''};
 /* Typing guide */
 function buildGuide(){
  const dr=$('dr');const cons='कखगघङचछजझञटठडढणतथदधनपफबभमयरलवशषसह'.split('');
@@ -1379,7 +1660,8 @@ function buildGuide(){
  sec('Vowels',vow,'v')+sec('Matras (shown on क)',mat,'m')+sec('Consonants',cons,'c')+sec('Half letters (with halant)',cons.filter(c=>PH[c]||c==='ङ'||c==='र'),'h')+sec('Conjuncts',conj,'j')+sec('Digits',dig,'d')+
  '<h3>Practice words</h3><div class="g">'+['नमस्ते','नेपाल','किताब','धर्म','क्षेत्र','विद्यालय','आमा','पत्रिका'].map(w=>'<div class="k" data-u="'+w+'"><b class="dev">'+w+'</b><span><code>'+esc(u2p(w))+'</code></span></div>').join('')+'</div>';
  dr.querySelectorAll('.k').forEach(k=>k.onclick=()=>{const u=k.dataset.u;
-  $('in').value+=fromS.value==='uni'?u:u2p(u,fromS.value);docBuf=null;run()});
+  if(docRest)$('in').value=''; /* typing replaces a file shown in part */
+  $('in').value+=fromS.value==='uni'?u:u2p(u,fromS.value);dropFile();run()});
  $('drx').onclick=()=>dr.classList.remove('on');
 }
 $('guide').onclick=()=>{const dr=$('dr');if(!dr.innerHTML)buildGuide();dr.classList.toggle('on')};
@@ -1396,38 +1678,43 @@ function textDetect(tx,m){
  const len=toks.reduce((a,x)=>a+x.length,0);
  if(toks.length>=3&&leg.length/toks.length>=0.15&&leg.length>=2)addW(m,'pre',len);else addW(m,'other',len);
 }
-async function detectFonts(buf,ext){
+async function detectFonts(buf,ext,lines){
  const m=new Map();let generic=false;
  if(TXTX.includes(ext)){textDetect(decodeTxt(buf),m);generic=true}
  else{
   const z=await JSZip.loadAsync(buf);
   if(ext==='docx'){
-   const info=await parseStyleFonts(z),d=xparse(await z.file('word/document.xml').async('string'));
-   for(const r of d.getElementsByTagNameNS(W,'r')){
-    let tx='';for(const c of r.children)if(c.localName==='t')tx+=c.textContent;
-    if(!tx.trim())continue;
-    let p=r.parentNode;while(p&&p.localName!=='p')p=p.parentNode;
-    addW(m,classify(resolveRunFont(r,p||r.parentNode,info),tx),tx.length);
-   }
+   const info=await parseStyleFonts(z);
+   await eachPart(await z.file('word/document.xml').async('string'),'body',d=>{
+    for(const r of d.getElementsByTagNameNS(W,'r')){
+     let tx='';for(const c of r.children)if(c.localName==='t')tx+=c.textContent;
+     if(!tx.trim())continue;
+     let p=r.parentNode;while(p&&p.localName!=='p')p=p.parentNode;
+     addW(m,classify(resolveRunFont(r,p||r.parentNode,info),tx),tx.length);
+    }
+    if(lines)docxLines(d,lines);
+   });
   }else if(ext==='xlsx'){
    const sf=z.file('xl/styles.xml'),sd=sf?xparse(await sf.async('string')):null;
    const fontsEl=sd&&sd.getElementsByTagNameNS(S_NS,'fonts')[0],xfsEl=sd&&sd.getElementsByTagNameNS(S_NS,'cellXfs')[0];
    const fonts=fontsEl?kids(fontsEl,'font'):[],xfs=xfsEl?kids(xfsEl,'xf'):[];
    const fname=s=>{const xf=xfs[s]||xfs[0];if(!xf)return '';const fo=fonts[+xf.getAttribute('fontId')||0],nm=fo&&kids(fo,'name')[0];return nm?(nm.getAttribute('val')||''):''};
    const sst=[],ssf=z.file('xl/sharedStrings.xml');
-   if(ssf)kids(xparse(await ssf.async('string')).documentElement,'si').forEach(si=>sst.push(plainSi(si)));
+   if(ssf)await eachPart(await ssf.async('string'),'sst',d=>{kids(d.documentElement,'si').forEach(si=>sst.push(plainSi(si)))});
    for(const n of byNum(z,/^xl\/worksheets\/sheet\d+\.xml$/)){
-    const d=xparse(await z.file(n).async('string'));
-    for(const c of d.getElementsByTagNameNS(S_NS,'c')){
-     const ty=c.getAttribute('t');let tx='';
-     if(ty==='s'){const v=getChild(c,'v');tx=v?(sst[+v.textContent]||''):''}
-     else if(ty==='inlineStr'){const is=getChild(c,'is');tx=is?plainSi(is):''}
-     if(tx.trim())addW(m,classify(fname(+c.getAttribute('s')||0),tx),tx.length);
-    }
+    await eachPart(await z.file(n).async('string'),'sheetData',d=>{
+     for(const c of d.getElementsByTagNameNS(S_NS,'c')){
+      const ty=c.getAttribute('t');let tx='';
+      if(ty==='s'){const v=getChild(c,'v');tx=v?(sst[+v.textContent]||''):''}
+      else if(ty==='inlineStr'){const is=getChild(c,'is');tx=is?plainSi(is):''}
+      if(tx.trim())addW(m,classify(fname(+c.getAttribute('s')||0),tx),tx.length);
+     }
+    });
    }
   }else{
-   const theme=await themeFonts(z);
-   for(const n of byNum(z,/^ppt\/slides\/slide\d+\.xml$/)){
+   const theme=await themeFonts(z),names=byNum(z,/^ppt\/slides\/slide\d+\.xml$/);
+   for(const [i,n] of names.entries()){
+    await progress(i/names.length);
     const d=xparse(await z.file(n).async('string'));
     for(const r of d.getElementsByTagNameNS(A_NS,'r')){
      const te=getChild(r,'t'),tx=te?te.textContent:'';if(!tx.trim())continue;
@@ -1455,21 +1742,26 @@ function applyDetect(det){
  return msg;
 }
 $('det').onclick=async()=>{
+ if(busy())return;
  try{
   let det;
-  if(docBuf){const ext=extOf(docName);if(!TXTX.includes(ext)&&typeof JSZip==='undefined')await loadJSZip();det=await detectFonts(docBuf,ext)}
+  if(docBuf){const buf=docBuf,ext=extOf(docName);if(!TXTX.includes(ext)&&typeof JSZip==='undefined')await loadJSZip();stopScan();det=await runJob('Detecting the font…',()=>detectFonts(buf,ext))}
   else{const m=new Map();textDetect($('in').value,m);const nep=['pre','uni'].map(k=>[k,m.get(k)||0]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);const sum=nep.reduce((a,x)=>a+x[1],0);det=nep.length?{key:nep[0][0],pct:Math.round(100*nep[0][1]/sum),second:nep[1]?[nep[1][0],Math.round(100*nep[1][1]/sum)]:null,generic:true}:{key:''}}
   $('st').textContent=applyDetect(det);run();
- }catch(e){$('st').textContent='Could not detect the font.'}
+ }catch(e){$('st').textContent=e===CANCELLED?'Cancelled.':'Could not detect the font.';resume()}
 };
 function autoDetectTyped(){
  if(!$('autodet').checked)return;
  const m=new Map();textDetect($('in').value,m);
  const nep=['pre','uni'].map(k=>[k,m.get(k)||0]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
  if(!nep.length)return;const sum=nep.reduce((a,x)=>a+x[1],0);
+ clearTimeout(tm); /* this run replaces the one the paste scheduled */
  $('st').textContent=applyDetect({key:nep[0][0],pct:Math.round(100*nep[0][1]/sum),second:nep[1]?[nep[1][0],Math.round(100*nep[1][1]/sum)]:null,generic:true});run();
 }
-$('in').addEventListener('paste',()=>setTimeout(autoDetectTyped,0));
+$('in').addEventListener('paste',e=>{
+ const s=e.clipboardData&&e.clipboardData.getData('text/plain');
+ if(s&&bigPaste(s))e.preventDefault();else setTimeout(autoDetectTyped,0);
+});
 
 /* ---------- Suspicious-word flags ---------- */
 const OK_HAL=/(?:त्|[वम]ान्)$/;
@@ -1532,9 +1824,10 @@ function convTok(w,f,t){
  if(REC){const e=REC.get(w);if(e)e.n+=REC_N;else if(REC.size<60000)REC.set(w,{o:r,n:REC_N})}
  return r;
 }
-function makeReport(rec,f,t,name){
- const rows=[];let total=0;
+async function makeReport(rec,f,t,name){
+ const rows=[];let total=0,i=0;
  for(const [w,e] of rec){
+  if(++i%500===0)await progress(i/rec.size);
   const {an,sp}=flagsOf(w,e.o,f,t);
   if(e.o===w&&!an.length&&!/[A-Za-z\u0900-\u097F]/.test(w))continue;
   total+=e.n;rows.push({w,o:e.o,n:e.n,kept:e.o===w,an,sp});
@@ -1567,11 +1860,17 @@ function reportCsv(){
 }
 $('rpf').onchange=renderReport;
 $('rpbuild').onclick=async()=>{
+ if(busy())return;
  const f=fromS.value,t=toS.value;$('rpsum').textContent='Building report…';
  try{
-  const buf=docBuf,name=docName,{rec}=await record(()=>buf?convertFile(buf,extOf(name),f,t):conv($('in').value,f,t));
-  makeReport(rec,f,t,buf?name:'Typed or pasted text');
- }catch(e){$('rpsum').textContent='Could not build the report.'}
+  const buf=docBuf,name=docName;if(buf)stopScan();
+  await runJob('Building the report…',async()=>{
+   const {rec}=await share(0,.85,()=>recording(()=>buf?convertFile(buf,extOf(name),f,t,true):convLong($('in').value,f,t)));
+   await share(.85,.95,()=>makeReport(rec,f,t,buf?name:'Typed or pasted text'));
+   if(buf)await share(.95,1,()=>keepWords(buf,f,t,rec));
+  });
+ }catch(e){$('rpsum').textContent=e===CANCELLED?'Report cancelled.':'Could not build the report.'}
+ finally{resume()}
 };
 $('rpcsv').onclick=async()=>{
  if(!lastReport){$('rpsum').textContent='Build the report first.';return}
@@ -1750,15 +2049,19 @@ for(const b of TABS)b.onclick=()=>showTab(b);
 $('paste').onclick=async()=>{
  try{const s=await readText(),i=$('in');
   if(!s){$('st').textContent='The clipboard has no text.';return}
-  i.setRangeText(s,i.selectionStart,i.selectionEnd,'end');docBuf=null;$('st').textContent='';run();autoDetectTyped();
+  if(bigPaste(s))return;
+  i.setRangeText(s,i.selectionStart,i.selectionEnd,'end');dropFile();$('st').textContent='';run();autoDetectTyped();
  }catch(e){$('st').textContent='Could not read the clipboard. Press and hold the input box, or press Ctrl+V, to paste.'}
 };
 $('share').hidden=!(CAP||(!TAURI&&navigator.share));
 $('share').onclick=async()=>{
- const text=$('out').value;if(!text.trim()){$('st').textContent='Nothing to share yet.';return}
- try{await(CAP?CAP.Share.share({text}):navigator.share({text}))}catch(e){/* closing the share sheet is not an error */}
+ if(busy())return;
+ if(!$('out').value.trim()){$('st').textContent='Nothing to share yet.';return}
+ const tooLong='This text is too long to share. Use Save .txt instead.';
+ if($('out').value.length+docRest.length>1e5){$('st').textContent=tooLong;return}
+ try{const text=await outputText();await(CAP?CAP.Share.share({text}):navigator.share({text}))}catch(e){/* closing the share sheet is not an error */}
 };
-$('out').addEventListener('input',()=>{$('outcount').textContent=tally($('out').value)});
+$('out').addEventListener('input',()=>{if(!docRest)$('outcount').textContent=tally($('out').value)});
 $('closefile').onclick=$('clr').onclick;
 
 let drags=0;
@@ -1775,7 +2078,7 @@ addEventListener('keydown',e=>{
  if(e.key==='Escape')return closeGuide();
  if(!(e.ctrlKey||e.metaKey))return;
  const id={o:'up',s:'dl',enter:'copy'}[e.key.toLowerCase()];
- if(id){e.preventDefault();$(id).click()}
+ if(id){e.preventDefault();if(!busy())$(id).click()}
 });
 /* Android back button: close the typing guide first, otherwise leave the app running in the background */
 if(CAP)CAP.App.addListener('backButton',()=>$('dr').classList.contains('on')?closeGuide():CAP.App.minimizeApp());
