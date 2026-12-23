@@ -129,6 +129,140 @@ test('a chosen size also applies to PowerPoint and Excel text', async () => {
   assert.doesNotMatch(await xlsx.file('xl/worksheets/sheet1.xml').async('string'), /ht="15"/);
 });
 
+/** A page with `unicode` typed in as Preeti keystrokes. */
+function typed(unicode) {
+  const page = load({ Blob });
+  page.$('in').value = page.run('u2p')(unicode, 'pre');
+  page.run('run()');
+  return page;
+}
+const rowsOf = ({ $ }) => [...$('words').querySelectorAll('.row')];
+const click = (root, label) => [...root.querySelectorAll('button')].find(b => b.textContent === label).onclick();
+/** Waits until the words of an opened file have been read. */
+const fileRead = async ({ run }) => { await run('chain'); await new Promise(r => setTimeout(r, 0)); };
+
+test('the word list reaches every word, 200 to a page', () => {
+  const letters = [...'कखगघचछजझटठडढतथदधनपफबभमयरलवशषसह'];
+  const words = letters.flatMap(a => letters.map(b => a + b)).slice(0, 450);
+  const page = typed(words.join(' '));
+  const { $ } = page;
+  assert.equal(rowsOf(page).length, 200);
+  assert.equal($('pgof').textContent, 'of 3');
+  assert.equal($('pgcount').textContent, '450 different words');
+  $('pgnext').onclick();
+  $('pgnext').onclick();
+  assert.equal(rowsOf(page).length, 50);
+  assert.equal(rowsOf(page).at(-1).querySelector('input').value, words.at(-1));
+});
+
+test('an opened file lists its whole text, not only the preview', async () => {
+  const page = load();
+  const buf = Buffer.from('g]kfn '.repeat(20000) + 'ljsf;');
+  await page.run('openFile')({ name: 'big.txt', arrayBuffer: async () => buf });
+  await fileRead(page);
+  assert.ok(!page.$('in').value.includes('ljsf;'), 'the preview is cut short');
+  assert.deepEqual(rowsOf(page).map(r => r.querySelector('.src').textContent), ['g]kfn×20,000', 'ljsf;']);
+});
+
+test('Excel words are counted once for each cell that shows them', async () => {
+  const page = load();
+  const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const zip = new JSZip();
+  zip.file('xl/sharedStrings.xml', `<sst ${S}><si><t>g]kfn</t></si></sst>`);
+  zip.file('xl/worksheets/sheet1.xml', `<worksheet ${S}><sheetData><row r="1">${'<c t="s"><v>0</v></c>'.repeat(3)}</row></sheetData></worksheet>`);
+  const buf = await zip.generateAsync({ type: 'nodebuffer' });
+  await page.run('openFile')({ name: 'a.xlsx', arrayBuffer: async () => buf });
+  await fileRead(page);
+  assert.equal(rowsOf(page)[0].querySelector('.src').textContent, 'g]kfn×3');
+});
+
+test('a correction entered once is applied everywhere, saved files included', async () => {
+  const text = 'बिकास को बिकासको (बिकास) बिकासहरू बिकासोन्मुख';
+  const page = typed(text);
+  const { $, run } = page;
+  $('cwrong').value = 'बिकास';
+  $('cwrong').oninput();
+  assert.match($('cfound').textContent, /^Found in 4 places/);
+  $('cright').value = 'विकास';
+  $('cadd').onclick();
+  assert.equal($('out').value, 'विकास को विकासको (विकास) विकासहरू बिकासोन्मुख');
+  assert.match($('wmsg').textContent, /corrected 4 places/);
+
+  const docx = Buffer.from(await (await run('buildDocx')(run('u2p')(text, 'pre'), 'Preeti')).arrayBuffer());
+  const { blob } = await run('convertFile')(docx, 'docx', 'pre', 'uni');
+  const xml = await (await JSZip.loadAsync(Buffer.from(await blob.arrayBuffer()))).file('word/document.xml').async('string');
+  assert.match(xml, /विकास को विकासको \(विकास\) विकासहरू बिकासोन्मुख/);
+
+  /* a short word is not found inside a longer one */
+  $('cwrong').value = 'को';
+  $('cright').value = 'का';
+  $('cadd').onclick();
+  assert.equal($('out').value, 'विकास का विकासको (विकास) विकासहरू बिकासोन्मुख');
+});
+
+test('editing one word corrects its other forms, and Undo takes it back', () => {
+  const page = typed('बर्ष बर्ष। बर्षमा');
+  const { $, window } = page;
+  const before = $('out').value;
+  const input = rowsOf(page)[0].querySelector('input');
+  input.value = 'वर्ष';
+  input.dispatchEvent(new window.Event('change'));
+  assert.equal($('out').value, 'वर्ष वर्ष। वर्षमा');
+  assert.equal(rowsOf(page)[2].querySelector('input').value, 'वर्षमा');
+  assert.equal($('flagbar').style.display, 'none');
+  click($('wmsg'), 'Undo');
+  assert.equal($('out').value, before);
+
+  /* a word typed with a real breakage is still flagged; after another change there is no stale Undo */
+  const again = rowsOf(page)[0].querySelector('input');
+  again.value = 'वााष';
+  again.dispatchEvent(new window.Event('change'));
+  assert.match($('flagsum').textContent, /suspicious/);
+  page.run('saveFx()');
+  assert.equal($('wmsg').querySelector('button'), null);
+});
+
+test('flagged words are grouped by kind of error and fixed or accepted together', () => {
+  const page = typed('बर्ष सुचना परिक्षा विद्यार्थीहरु गर्छन् महान् संसद्');
+  const { $, run } = page;
+  assert.equal($('flagsum').textContent, '⚠ 3 suspicious word(s) · ✎ 4 spelling suggestion(s)');
+  $('onlyflag').checked = true;
+  run('renderWords()');
+  const group = name => [...$('words').querySelectorAll('.grp')].find(g => g.querySelector('.gtitle').textContent.includes(name));
+  assert.deepEqual([...$('words').querySelectorAll('.gtitle')].map(b => b.textContent.slice(2)), [
+    'Ends with a half letter (halant): check the spelling · 3',
+    'Spelling: ह्रस्व / दीर्घ (short / long vowel) · 3',
+    'Spelling: ब / व · 1',
+  ]);
+
+  click(group('short / long'), 'Correct all');
+  assert.match($('out').value, /^बर्ष सूचना परीक्षा विद्यार्थीहरू /);
+  assert.equal($('flagsum').textContent, '⚠ 3 suspicious word(s) · ✎ 1 spelling suggestion(s)');
+
+  /* verbs ending in न् are accepted on their own, leaving the other endings */
+  group('halant').querySelector('.gtitle').onclick();
+  const verbs = [...group('halant').querySelectorAll('.sub')].find(s => s.textContent.startsWith('Ends in न्'));
+  click(verbs, 'Mark correct');
+  assert.equal($('flagsum').textContent, '⚠ 1 suspicious word(s) · ✎ 1 spelling suggestion(s)');
+  assert.equal(JSON.parse(run('localStorage.getItem("npok")')).length, 2);
+
+  /* "Correct all" must not overwrite a word just typed differently in the list */
+  group('ब / व').querySelector('.gtitle').onclick();
+  const own = group('ब / व').querySelector('.row input');
+  own.value = 'वरष';
+  own.dispatchEvent(new page.window.Event('change'));
+  click(group('ब / व'), 'Correct all');
+  assert.match($('out').value, /^वरष /);
+});
+
+test('opening a Unicode file keeps To = Unicode when both were already Unicode', async () => {
+  const { run, $ } = load({ Blob });
+  const docx = Buffer.from(await (await run("buildDocx('नेपाल', 'Mangal')")).arrayBuffer());
+  $('from').value = $('to').value = 'uni';
+  await run('openFile')({ name: 'u.docx', arrayBuffer: async () => docx });
+  assert.deepEqual([$('from').value, $('to').value], ['uni', 'uni']);
+});
+
 test('tabs show one panel at a time', () => {
   const { $ } = load();
   $('tab-help').onclick();

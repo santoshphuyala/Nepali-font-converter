@@ -88,7 +88,7 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .pane textarea::placeholder{color:var(--muted);opacity:.8;font-family:system-ui,sans-serif;font-size:.95rem}
 .panefoot{min-height:26px;padding:2px 14px 6px;font-size:.74rem;color:var(--muted);text-align:right}
 
-.flagbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:6px 6px 6px 14px;border-radius:12px;background:var(--warn-soft);color:var(--warn);font-size:.88rem;font-weight:600}
+.flagbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:6px 6px 6px 14px;border-radius:12px;background:var(--warn-soft);color:var(--warn);font-size:.88rem;font-weight:600}
 .filebar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:12px;padding:12px 14px;border:1.5px dashed var(--border-2);border-radius:14px}
 .filebar>svg.i{width:28px;height:28px;stroke-width:1.6;color:var(--blue)}
 .filebar.loaded{border-style:solid;border-color:var(--blue);background:var(--blue-soft)}
@@ -115,11 +115,38 @@ h2~h2{margin-top:22px}
 .check{display:flex;align-items:center;gap:8px;margin:10px 0 6px;font-size:.85rem;color:var(--muted);cursor:pointer}
 .check input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--brand)}
 .words{max-height:420px;overflow-y:auto}
-.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--border)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px;align-items:center;padding:6px 2px}
+.w{border-bottom:1px solid var(--border)}
 .row span{overflow-wrap:anywhere}
 .row input{width:100%}
+.row small{margin-left:8px;color:var(--muted)}
+.rb{display:flex;gap:4px}
 .row button{min-height:36px;padding:4px 10px;font-size:.78rem;color:var(--muted)}
-@media (max-width:520px){.row{grid-template-columns:minmax(0,1fr) auto}.row span{grid-column:1;grid-row:1}.row button{grid-column:2;grid-row:1}.row input{grid-column:1/-1;grid-row:2}}
+@media (max-width:520px){.row{grid-template-columns:minmax(0,1fr) auto}.row .src{grid-column:1;grid-row:1}.row .rb{grid-column:2;grid-row:1}.row input{grid-column:1/-1;grid-row:2}}
+#flagsum{flex:1 1 0;min-width:0}
+.cats{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%;padding:0 8px 4px 0}
+.cats:empty{display:none}
+.cats button{min-height:30px;padding:2px 11px;border-color:transparent;border-radius:999px;background:var(--surface);font-size:.76rem;white-space:normal}
+.cats button.err{color:var(--brand)}
+.cats button.chk{color:var(--warn)}
+.cats button.sp{color:var(--blue)}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;font-size:.85rem;color:var(--muted);text-align:center}
+.pager small{display:block}
+.pager input{width:72px;min-height:36px;padding:4px 8px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
+.pager button:disabled{opacity:.4;cursor:default}
+.grp{border-bottom:1px solid var(--border)}
+.ghead{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0}
+.ghead .gtitle{display:block;flex:1 1 150px;padding:6px 4px;border:0;background:transparent;text-align:left;white-space:normal}
+.ghead .gtitle.err{color:var(--brand)}
+.ghead .gtitle.chk{color:var(--warn)}
+.ghead .gtitle.sp{color:var(--blue)}
+.ghead button:not(.gtitle){min-height:34px;padding:3px 12px;font-size:.8rem}
+.sub{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding:6px 10px;border-radius:10px;background:var(--surface-2);font-weight:600;font-size:.9rem}
+.sub button{min-height:32px;padding:2px 12px;font-size:.78rem}
+@media (max-width:520px){.ghead .gtitle{flex-basis:100%}}
+input::placeholder{font-family:system-ui,sans-serif}
+#wmsg:empty,#cfound:empty{display:none}
+button.mini{min-height:28px;padding:0 10px;border-radius:999px;font-size:.78rem}
 .fx{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--border);font-size:.9rem}
 .fx span{overflow-wrap:anywhere}
 .fx button{min-height:32px;padding:0 10px}
@@ -128,7 +155,8 @@ h2~h2{margin-top:22px}
 .chip.chk{background:var(--warn-soft);color:var(--warn)}
 .chip.sp{background:var(--blue-soft);color:var(--blue)}
 .chip button.mini{min-height:0;margin-left:6px;padding:0 8px;border-radius:999px;font-size:.74rem}
-.fl{margin:2px 0 8px}
+.fl{margin:0 0 6px}
+.fl:empty{display:none}
 .rp{width:100%;border-collapse:collapse;font-size:.9rem}
 .rp th,.rp td{padding:6px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
 .rp th{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -172,7 +200,7 @@ footer{padding:6px 16px calc(20px + env(safe-area-inset-bottom,0px));text-align:
 .dropover{display:none;position:fixed;inset:10px;z-index:40;place-items:center;pointer-events:none;border:3px dashed var(--blue);border-radius:22px;background:var(--blue-soft);opacity:.95;font-size:1.15rem;font-weight:700;color:var(--blue)}
 body.dragging .dropover{display:grid}
 
-@media (pointer:coarse){.pane textarea{resize:none}button,select,input[type=text],.savefmt input{min-height:44px}.panehead button{min-width:44px}.toggle{min-height:40px}}
+@media (pointer:coarse){.pane textarea{resize:none}button,select,input[type=text],.savefmt input,.pager input{min-height:44px}.panehead button{min-width:44px}.toggle{min-height:40px}}
 </style>
 </head>
 <body>
@@ -233,7 +261,7 @@ body.dragging .dropover{display:grid}
   </div>
  </div>
 
- <div class="flagbar" id="flagbar" style="display:none"><span id="flagsum"></span><button id="rev">Review</button></div>
+ <div class="flagbar" id="flagbar" style="display:none"><span id="flagsum"></span><button id="rev">Review</button><div class="cats" id="flagcats"></div></div>
 
  <div class="filebar" id="filebar">
   <svg class="i"><use href="#i-file"/></svg>
@@ -262,15 +290,19 @@ body.dragging .dropover{display:grid}
 
 <section class="card" id="wd" role="tabpanel" aria-labelledby="tab-words">
  <h2>Word by word</h2>
- <p class="st">Edit any converted word below. The correction is remembered on this device and used for the whole text and for Word files.</p>
- <label class="check"><input type="checkbox" id="onlyflag"> Show only flagged words (suspicious conversions and spelling suggestions)</label>
+ <p class="st">Edit a converted word below, or type it in these boxes. A correction applies everywhere that word occurs, also before को, मा or हरू, in saved files too, and is remembered on this device.</p>
+ <div class="bar" style="margin-top:10px"><input type="text" id="cwrong" placeholder="Wrong word" aria-label="Wrong word"><input type="text" id="cright" placeholder="Correct word" aria-label="Correct word"><button id="cadd" class="pri">Correct everywhere</button></div>
+ <p class="st" id="cfound"></p>
+ <label class="check"><input type="checkbox" id="onlyflag"> Show only flagged words, grouped by error type</label>
+ <p class="st" id="wmsg" role="status"></p>
+ <div class="pager" id="pager" hidden><button id="pgprev">‹ Previous</button><div><label>Page <input type="number" id="pgnum" min="1" inputmode="numeric"> <span id="pgof"></span></label><small id="pgcount"></small></div><button id="pgnext">Next ›</button></div>
  <div class="words" id="words"></div>
  <div class="bar" style="margin-top:10px"><button id="clrfx">Clear all saved fixes</button><span class="st" id="fxn" style="margin:0"></span></div>
 </section>
 
 <section class="card" id="fixes" role="tabpanel" aria-labelledby="tab-fixes" hidden>
  <h2>Saved fixes &amp; rules</h2>
- <p class="st">Three ways to fix a wrong conversion, all remembered on this device: (1) edit a word in the Words list; (2) edit the Output yourself, then press Save my edits; (3) add a rule for text that always converts wrong.</p>
+ <p class="st">Three ways to fix a wrong conversion, all remembered on this device: (1) edit a word, or use Correct everywhere, under Words; (2) edit the Output yourself, then press Save my edits; (3) add a rule for text that always converts wrong.</p>
  <div class="bar" style="margin-top:10px"><button id="svedits" class="pri">Save my edits as fixes</button></div>
  <div class="bar" style="margin-top:8px"><input type="text" id="rf" placeholder="Find" aria-label="Find"><input type="text" id="rr" placeholder="Replace with" aria-label="Replace with"><select id="rs" aria-label="Apply to"><option value="out">in output</option><option value="src">in input</option></select><button id="radd">Add rule</button></div>
  <p class="st" id="fxmsg"></p>
@@ -304,7 +336,7 @@ body.dragging .dropover{display:grid}
  </ul>
 </section>
 </main>
-<footer>Developed by Santosh Phuyal · Version <span id="ver">4.2.0</span></footer>
+<footer>Developed by Santosh Phuyal · Version <span id="ver">4.3.0</span></footer>
 <div id="dr" role="dialog" aria-label="Typing guide"></div><div class="backdrop" id="drb"></div>
 <div class="dropover" aria-hidden="true">Drop the file to convert it</div>
 
@@ -413,10 +445,11 @@ function u2p(s,t='pre'){
 /* pipeline + fixes */
 const NL=k=>LEG.includes(k)?'leg':k;
 const fk=(f,t,w)=>NL(f)+'>'+NL(t)+'|'+w;
-let fx={},rules=[];
-try{fx=JSON.parse(localStorage.getItem('npfix')||'{}');rules=JSON.parse(localStorage.getItem('nprules')||'[]')}catch(e){}
+let fx={},rules=[],okw=new Set(),fxVer=0,undo=null;
+try{fx=JSON.parse(localStorage.getItem('npfix')||'{}');rules=JSON.parse(localStorage.getItem('nprules')||'[]');okw=new Set(JSON.parse(localStorage.getItem('npok')||'[]'))}catch(e){}
 for(const k of Object.keys(fx)){const n=k.replace(/^(pre|kan|him|sag|kch)>/,'leg>').replace(/^(\w+)>(pre|kan|him|sag|kch)\|/,'$1>leg|');if(n!==k){fx[n]=fx[k];delete fx[k]}}
-const saveFx=()=>{try{localStorage.setItem('npfix',JSON.stringify(fx));localStorage.setItem('nprules',JSON.stringify(rules))}catch(e){}};
+const saveFx=()=>{fxVer++;undo=null;const u=document.querySelector('#wmsg button');if(u)u.remove();try{localStorage.setItem('npfix',JSON.stringify(fx));localStorage.setItem('nprules',JSON.stringify(rules));localStorage.setItem('npok',JSON.stringify([...okw]))}catch(e){}};
+const snapshot=()=>({fx:{...fx},rules:rules.map(r=>({...r})),okw:new Set(okw)});
 const isNum=w=>/^[\(\[]?[0-9]+(?:[.,\/:\-\u2013][0-9]+)*[%\)\]]?[.,;:]?$/.test(w);
 const toDev=w=>w.replace(/[0-9]/g,d=>'\u0966\u0967\u0968\u0969\u096a\u096b\u096c\u096d\u096e\u096f'[d]);
 const toLat=w=>w.replace(/[\u0966-\u096f]/g,d=>d.charCodeAt(0)-2406);
@@ -442,6 +475,69 @@ function convTok0(w,f,t){const k=fk(f,t,w);if(fx[k]!==undefined)return fx[k];
  return auto(w,f,t)}
 function applyRules(s,f,t,sc){const d=NL(f)+'>'+NL(t);for(const r of rules)if(r.d===d&&r.s===sc&&r.f)s=s.split(r.f).join(r.r);return s}
 function conv(s,f,t){s=applyRules(s,f,t,'src');return applyRules(s.split(/(\s+)/).map((x,i)=>i%2||!x?x:convTok(x,f,t)).join(''),f,t,'out')}
+/* ---------- Word corrections: entered once, applied to every occurrence ----------
+   Kept as rules {s:'word', d:'uni'|'leg', f:wrong, r:right}. In Unicode output a word is found
+   inside punctuation and before common endings (को, मा, हरू…); legacy keystrokes must match whole. */
+const WORDS=/[\p{L}\p{M}\p{N}\u200C\u200D]+/gu;
+const WSUF=/^(?:हरू|हरु)?(?:ले|को|का|की|मा|लाई|बाट|सँग|देखि|सम्म|भित्र|द्वारा)?(?:नै|पनि)?$/;
+const partsOf=(o,t)=>t==='uni'?(o.match(WORDS)||[]):[o];
+const wordMap=t=>{const d=NL(t),m=new Map();for(const r of rules)if(r.s==='word'&&r.d===d)m.set(r.f,r.r);return m};
+/* the part of `run` that equals a wrong word, longest first; '' if none */
+function baseOf(run,t,has){
+ if(has(run))return run;
+ if(t==='uni')for(let k=run.length-1;k>=2;k--){
+  const b=run.slice(0,k);
+  if(has(b)&&(b.match(/\p{L}/gu)||[]).length>1&&WSUF.test(run.slice(k)))return b; /* one-letter bases only match alone: का must not change काका */
+ }
+ return '';
+}
+function fixWords(o,t,m){
+ if(!m.size)return o;
+ const one=run=>{
+  const b=baseOf(run,t,x=>m.has(x));if(!b)return run;
+  const r=m.get(b)+run.slice(b.length);
+  return m.get(r)??r; /* a second correction of the whole result, e.g. its ending */
+ };
+ return t==='uni'?o.replace(WORDS,one):one(o);
+}
+function addWordRule(wrong,right,t){
+ const d=NL(t),mine=r=>r.s==='word'&&r.d===d;
+ rules=rules.filter(r=>!(mine(r)&&r.f===wrong))
+  .map(r=>mine(r)&&r.r===wrong?{...r,r:right}:r) /* earlier corrections that ended at the wrong word */
+  .filter(r=>!(mine(r)&&r.f===r.r));
+ if(wrong===right)return;
+ rules.push({d,s:'word',f:wrong,r:right});
+ const one=new Map([[wrong,right]]); /* and fixes saved for single input words */
+ for(const k in fx)if(k.slice(0,k.indexOf('|')).endsWith('>'+d)){const v=fixWords(fx[k],t,one);if(v!==fx[k])fx={...fx,[k]:v}}
+}
+/* A changed word becomes a rule for the one word that differs; anything else
+   (a number, a space, punctuation) is remembered for that exact input word only. */
+function correct(w,f,t,value){
+ const k=fk(f,t,w);delete fx[k];
+ const raw=convTok0(w,f,t),m=wordMap(t),now=fixWords(raw,t,m),v=value.trim();
+ if(!v||v===now)return null;
+ const shape=s=>t==='uni'?s.split(WORDS).join('\0'):'',a=partsOf(now,t),b=partsOf(v,t);
+ const diff=a.length===b.length&&shape(now)===shape(v)?a.map((x,i)=>[x,b[i]]).filter(([x,y])=>x!==y):[];
+ const before={fx,rules};let res=null;
+ if(v===raw){ /* back to what the converter gives: drop the corrections that changed it */
+  const used=new Set(partsOf(raw,t).map(x=>baseOf(x,t,y=>m.has(y))).filter(Boolean));
+  rules=rules.filter(r=>!(r.s==='word'&&r.d===NL(t)&&used.has(r.f)));
+  res={removed:[...used]};
+ }else if(diff.length===1&&/\p{L}/u.test(diff[0][0])){
+  addWordRule(diff[0][0],diff[0][1],t);res={wrong:diff[0][0],right:diff[0][1]};
+ }
+ if(res&&fixWords(raw,t,wordMap(t))===v)return res;
+ ({fx,rules}=before);fx[k]=v;return{exact:true};
+}
+
+/* Recordings (word list, report, save) share REC, so they take turns; screen updates are not recorded */
+let chain=Promise.resolve();
+function record(fn){
+ const p=chain.then(async()=>{REC=new Map();try{return{res:await fn(),rec:REC}}finally{REC=null;REC_N=1}});
+ chain=p.catch(()=>{});return p;
+}
+const quiet=fn=>{const r=REC;REC=null;try{return fn()}finally{REC=r}};
+
 /* UI */
 let docBuf=null,docName='';
 const fromS=$('from'),toS=$('to');
@@ -451,9 +547,9 @@ const cls=k=>LEG.includes(k)?'pre '+k:'dev';
 function run(words=true){
  const f=fromS.value,t=toS.value;
  $('in').className=cls(f);$('out').className=cls(t);
- $('out').value=conv($('in').value,f,t);
+ $('out').value=quiet(()=>conv($('in').value,f,t));
  if(words)renderWords();
- $('fxn').textContent=Object.keys(fx).length+' word fix(es), '+rules.length+' rule(s)';renderFixes();
+ $('fxn').textContent=Object.keys(fx).length+' word fix(es), '+rules.length+' rule(s)'+(okw.size?', '+okw.size+' marked correct':'');renderFixes();
  showState();
 }
 const tally=s=>{const w=s.split(/\s+/).filter(Boolean).length;return w?w+(w>1?' words · ':' word · ')+[...s].length+' characters':''};
@@ -470,42 +566,214 @@ function showState(){
  $('ofontbox').hidden=!uni;$('ofontnote').hidden=uni;$('ofontnote').textContent='Font: '+FONT[toS.value];
  $('osize').placeholder=open?'Original':'14';
 }
-function renderWords(){
- const f=fromS.value,t=toS.value,box=$('words');box.innerHTML='';
- const seen=[...new Set($('in').value.split(/\s+/).filter(Boolean))];
- if(!seen.length){box.innerHTML='<p class="st">Words will appear here.</p>';$('flagbar').style.display='none';return}
- const info=seen.map(w=>{const o=convTok(w,f,t);return{w,o,an:analyze(w,o,f,t),sp:spell(o,t)}});
+/* ---------- Word by word ---------- */
+const PAGE=200,STEP=100;
+let page=0,lastDoc=null,info=[],scan=null,rowsOnScreen=[];
+const openG=new Set(),limitG=new Map();
+const el=(tag,c,text)=>{const e=document.createElement(tag);if(c)e.className=c;if(text!==undefined)e.textContent=text;return e};
+const btn=(text,title,onclick,c)=>{const b=el('button',c,text);b.type='button';if(title)b.title=title;b.onclick=onclick;return b};
+const num=n=>n.toLocaleString();
+const places=n=>num(n)+(n===1?' place':' places');
+const EDGE=/^[।॥,.;:!?'"“”‘’()\-–—…\/]+|[।॥,.;:!?'"“”‘’()\-–—…\/]+$/g;
+const okKey=(o,t)=>NL(t)+'|'+(t==='uni'?o.replace(EDGE,''):o);
+/* warnings for a word: none once marked correct; a corrected word keeps only errors left in its new form */
+function flagsOf(w,o,f,t){
+ if(okw.has(okKey(o,t)))return{an:[],sp:null};
+ const mine=fx[fk(f,t,w)]!==undefined||o!==convTok0(w,f,t);
+ return{an:mine?analyze('',o,f,t).filter(a=>a.k==='err'):analyze(w,o,f,t),sp:spell(o,t)};
+}
+/* every word of the open file, read once per From/To; the preview holds only part of a large file */
+function readFile(){
+ const f=fromS.value,t=toS.value,key=f+'>'+t+'|'+JSON.stringify(rules.filter(r=>r.s==='src'));
+ if(!scan||scan.buf!==docBuf||scan.key!==key){
+  const mine=scan={buf:docBuf,key,words:null,failed:false},ext=extOf(docName);
+  record(()=>scan===mine?convertFile(mine.buf,ext,f,t):null)
+   .then(x=>{mine.words=new Map([...x.rec].map(([w,e])=>[w,e.n]))},()=>{mine.failed=true})
+   .then(()=>{if(scan===mine&&docBuf===mine.buf)renderWords()});
+ }
+ return scan;
+}
+function textWords(){
+ const m=new Map();
+ for(const w of applyRules($('in').value,fromS.value,toS.value,'src').split(/\s+/))if(w)m.set(w,(m.get(w)||0)+1);
+ return m;
+}
+function analyseWords(counts){
+ const f=fromS.value,t=toS.value;
+ return quiet(()=>[...counts].map(([w,n])=>{const o=convTok(w,f,t);return{w,n,o,...flagsOf(w,o,f,t)}}));
+}
+const currentWords=()=>docBuf&&scan&&scan.words?scan.words:textWords();
+/* flagged words by kind of error: err, then check, then spelling; each kind split where that helps */
+function groupsOf(list){
+ const G=new Map();
+ const add=(key,kind,title,sub,subTitle,x)=>{
+  let g=G.get(key);if(!g)G.set(key,g={key,kind,title,n:0,subs:new Map()});
+  let s=g.subs.get(sub);if(!s)g.subs.set(sub,s={title:subTitle,items:[]});
+  s.items.push(x);g.n++;
+ };
+ for(const x of list){
+  for(const a of x.an)add(a.m,a.k,a.m,a.sub||'',a.sub?'Ends in '+a.sub:'',x);
+  if(x.sp)add('sp:'+x.sp.kind,'sp','Spelling: '+x.sp.kind,x.sp.label,x.sp.label,x);
+ }
+ const rank={err:0,chk:1,sp:2};
+ return [...G.values()].sort((a,b)=>rank[a.kind]-rank[b.kind]||b.n-a.n);
+}
+const groupEl=key=>[...$('words').querySelectorAll('.grp')].find(x=>x.dataset.key===key);
+function flagBar(G){
  const nE=info.filter(x=>x.an.length).length,nS=info.filter(x=>x.sp).length;
  $('flagbar').style.display=(nE||nS)?'flex':'none';
- $('flagsum').textContent=(nE?'⚠ '+nE+' suspicious word(s)':'')+(nE&&nS?' · ':'')+(nS?'✎ '+nS+' spelling suggestion(s)':'');
- const list=$('onlyflag').checked?info.filter(x=>x.an.length||x.sp):info.slice(0,200);
- if(!list.length){box.innerHTML='<p class="st">No flagged words.</p>';return}
- for(const x of list){
-  const w=x.w,wrap=document.createElement('div'),r=document.createElement('div');r.className='row';
-  const sp=document.createElement('span');sp.className=cls(f);sp.textContent=w;
-  const i=document.createElement('input');i.type='text';i.className=cls(t);i.value=x.o;
-  i.addEventListener('change',()=>{const k=fk(f,t,w),v=i.value.trim();delete fx[k];const d=convTok(w,f,t);
-   if(!v||v===d)delete fx[k];else fx[k]=v;
-   saveFx();run(false);i.value=convTok(w,f,t)});
-  const b=document.createElement('button');b.textContent='EN';b.title='Keep this word as English / undo';
-  b.addEventListener('click',()=>{const k=fk(f,t,w);if(fx[k]===w)delete fx[k];else fx[k]=w;saveFx();run()});
-  r.append(sp,i,b);wrap.append(r);
-  if(x.an.length||x.sp){
-   const d=document.createElement('div');d.className='fl';
-   for(const a of x.an){const c=document.createElement('span');c.className='chip '+a.k;c.textContent=a.m;d.append(c)}
-   if(x.sp){const c=document.createElement('span');c.className='chip sp';c.textContent='Spelling: '+x.sp.from+' → '+x.sp.word;
-    const b2=document.createElement('button');b2.className='mini';b2.textContent='Use';b2.title='Save this spelling as a fix';
-    b2.onclick=()=>{fx[fk(f,t,w)]=x.sp.to;saveFx();run()};c.append(b2);d.append(c)}
-   wrap.append(d);
+ $('flagsum').textContent=(nE?'⚠ '+num(nE)+' suspicious word(s)':'')+(nE&&nS?' · ':'')+(nS?'✎ '+num(nS)+' spelling suggestion(s)':'');
+ $('flagcats').replaceChildren(...G.map(g=>btn((g.kind==='sp'?'✎ ':'⚠ ')+g.title.split(':')[g.kind==='sp'?1:0].trim()+' · '+num(g.n),'Review these words',()=>{
+  openG.add(g.key);$('onlyflag').checked=true;renderWords();showTab($('tab-words'));
+  const h=groupEl(g.key);
+  if(h){$('words').scrollTop+=h.getBoundingClientRect().top-$('words').getBoundingClientRect().top;$('wd').scrollIntoView({behavior:'smooth',block:'start'})}
+ },g.kind)));
+}
+/* a message under the correction boxes, with Undo for the last change */
+function say(text,canUndo){
+ const p=$('wmsg');p.textContent=text;
+ if(text&&canUndo)p.append(' ',btn('Undo','Take back the last change',()=>{
+  if(!undo)return;({fx,rules,okw}=undo);undo=null;saveFx();run();say('Undone.');
+ },'mini'));
+}
+/* applies a change to fixes, rules or marks; keeps the rows in place while typing in them */
+function change(edit,message,keepRows){
+ const before=snapshot(),old=new Map(info.map(x=>[x.w,x.o]));
+ const result=quiet(edit);saveFx();undo=before;
+ if(keepRows){run(false);refreshRows()}else run();
+ const changed=info.reduce((a,x)=>a+(old.has(x.w)&&old.get(x.w)!==x.o?x.n:0),0);
+ say(message(changed,result),true);
+}
+function useSpelling(x){
+ if(x.sp.pair)addWordRule(x.sp.pair[0],x.sp.pair[1],toS.value);
+ correct(x.w,fromS.value,toS.value,x.sp.to);
+}
+/* buttons are drawn before the last edit in a row, so act on each word as it is now */
+const latest=items=>{const by=new Map(info.map(x=>[x.w,x]));return items.map(x=>by.get(x.w)).filter(Boolean)};
+function correctWords(items){
+ const list=latest(items).filter(x=>x.sp);
+ change(()=>list.forEach(useSpelling),n=>'Corrected '+places(n)+'.');
+}
+function acceptWords(items){
+ const list=latest(items);
+ change(()=>list.forEach(x=>okw.add(okKey(x.o,toS.value))),
+  ()=>'Marked '+num(list.length)+(list.length===1?' word':' words')+' as correct.');
+}
+function chips(d,x,skip){
+ const state=JSON.stringify([x.an.map(a=>a.m),x.sp&&x.sp.to]);
+ if(d.dataset.state===state)return;
+ d.dataset.state=state;d.replaceChildren();
+ for(const a of x.an)if(a.m!==skip)d.append(el('span','chip '+a.k,a.m));
+ if(x.sp){const c=el('span','chip sp','Spelling: '+x.sp.from+' → '+x.sp.word);
+  c.append(btn('Use','Correct this spelling everywhere',()=>correctWords([x]),'mini'));d.append(c)}
+}
+function wordRow(x,skip){
+ const f=fromS.value,t=toS.value,wrap=el('div','w'),r=el('div','row'),src=el('div','src'),fl=el('div','fl');
+ src.append(el('span',cls(f),x.w));if(x.n>1)src.append(el('small','','×'+num(x.n)));
+ const i=el('input',cls(t));i.type='text';i.value=x.o;i.setAttribute('aria-label','Converted word');
+ i.addEventListener('change',()=>change(()=>correct(x.w,f,t,i.value),(n,res)=>!res?(n?'Back to the converted word.':''):
+  res.wrong?'Corrected '+res.wrong+' → '+res.right+' everywhere ('+places(n)+').':
+  res.removed?'Removed the correction for '+res.removed.join(', ')+'.':'Saved for this word.',true));
+ const b=el('div','rb');
+ if(x.an.length||x.sp)b.append(btn('✓','This word is correct',()=>acceptWords([x])));
+ b.append(btn('EN','Keep this word as English / undo',()=>{const k=fk(f,t,x.w);if(fx[k]===x.w)delete fx[k];else fx[k]=x.w;saveFx();run()}));
+ chips(fl,x,skip);r.append(src,i,b);wrap.append(r,fl);
+ rowsOnScreen.push({w:x.w,i,fl,skip});
+ return wrap;
+}
+function groupBox(g){
+ const box=el('div','grp'),head=el('div','ghead'),body=el('div');box.dataset.key=g.key;
+ const all=[...g.subs.values()].flatMap(s=>s.items),open=openG.has(g.key);
+ const title=btn('',null,()=>{if(open)openG.delete(g.key);else openG.add(g.key);renderWords();groupEl(g.key)?.querySelector('.gtitle').focus()},'gtitle '+g.kind);
+ title.setAttribute('aria-expanded',open);title.append((open?'▾ ':'▸ ')+g.title+' · ',el('b','gn',num(g.n)));
+ head.append(title);
+ if(g.kind==='sp')head.append(btn('Correct all','Correct every word in this group',()=>correctWords(all),'pri'),btn('Ignore all','Keep these spellings',()=>acceptWords(all)));
+ else head.append(btn('Mark all correct','Stop warning about the words in this group',()=>acceptWords(all)));
+ box.append(head);
+ if(!open)return box;
+ let left=limitG.get(g.key)||STEP;
+ for(const [key,s] of [...g.subs].sort((a,b)=>b[1].items.length-a[1].items.length)){
+  if(left<=0)break;
+  if(s.title){
+   const h=el('div','sub');h.append(el('span','',s.title+' · '+num(s.items.length)));
+   h.append(g.kind==='sp'?btn('Correct','Correct this spelling everywhere',()=>correctWords(s.items)):btn('Mark correct','These words are correct',()=>acceptWords(s.items)));
+   body.append(h);
   }
-  box.append(wrap);
+  for(const x of [...s.items].sort((a,b)=>b.n-a.n).slice(0,left))body.append(wordRow(x,g.title));
+  left-=s.items.length;
+ }
+ const limit=limitG.get(g.key)||STEP;
+ if(g.n>limit)body.append(btn('Show more ('+num(g.n-limit)+' left)',null,()=>{limitG.set(g.key,limit+STEP);renderWords()}));
+ box.append(body);
+ return box;
+}
+function renderWords(){
+ const t=toS.value,box=$('words'),top=box.scrollTop;
+ if(docBuf!==lastDoc){lastDoc=docBuf;page=0;openG.clear();limitG.clear();say('')}
+ $('cwrong').className=$('cright').className=cls(t);
+ box.innerHTML='';rowsOnScreen=[];$('pager').hidden=true;
+ const file=docBuf?readFile():null;
+ if(file&&!file.words&&!file.failed){
+  info=[];$('flagbar').style.display='none';$('cfound').textContent='';
+  box.append(el('p','st','Reading all words of the file…'));return;
+ }
+ info=analyseWords(currentWords());
+ const G=groupsOf(info);flagBar(G);foundWords();
+ if(file&&file.failed)box.append(el('p','st','Could not read the whole file, so only the words in the preview are listed.'));
+ if(!info.length){box.append(el('p','st','Words will appear here.'));return}
+ if($('onlyflag').checked){
+  if(!G.length)box.append(el('p','st','No flagged words.'));
+  for(const g of G)box.append(groupBox(g));
+  box.scrollTop=top;
+ }else{
+  const pages=Math.ceil(info.length/PAGE),was=page;page=Math.min(Math.max(page,0),pages-1);
+  $('pager').hidden=pages<2;$('pgnum').value=page+1;$('pgnum').max=pages;
+  $('pgof').textContent='of '+num(pages);$('pgcount').textContent=num(info.length)+' different words';
+  $('pgprev').disabled=page===0;$('pgnext').disabled=page===pages-1;
+  for(const x of info.slice(page*PAGE,(page+1)*PAGE))box.append(wordRow(x));
+  box.scrollTop=was===page?top:0;
  }
 }
+/* after typing in a row: update values, warnings and counts without rebuilding the list */
+function refreshRows(){
+ info=analyseWords(currentWords());
+ const G=groupsOf(info),by=new Map(info.map(x=>[x.w,x]));
+ flagBar(G);foundWords();
+ for(const r of rowsOnScreen){const x=by.get(r.w);if(!x)continue;if(r.i!==document.activeElement)r.i.value=x.o;chips(r.fl,x,r.skip)}
+ for(const e of $('words').querySelectorAll('.grp')){const g=G.find(x=>x.key===e.dataset.key);e.querySelector('.gn').textContent=num(g?g.n:0)}
+}
+const goPage=p=>{page=p;renderWords();$('words').scrollTop=0};
+$('pgprev').onclick=()=>goPage(page-1);$('pgnext').onclick=()=>goPage(page+1);
+$('pgnum').onchange=()=>goPage((parseInt($('pgnum').value,10)||1)-1);
+
+/* the correction boxes: the typed word, without the punctuation around it */
+function typedPair(){
+ const t=toS.value,bare=s=>t==='uni'?s.replace(EDGE,''):s;
+ return{t,wrong:bare($('cwrong').value.trim()),right:bare($('cright').value.trim())};
+}
+function foundWords(){
+ const {t,wrong}=typedPair(),found=new Map();let n=0;
+ if(wrong)for(const x of info)for(const run of partsOf(x.o,t))if(baseOf(run,t,y=>y===wrong)){found.set(run,(found.get(run)||0)+x.n);n+=x.n}
+ const list=[...found].sort((a,b)=>b[1]-a[1]);
+ $('cfound').textContent=!wrong?'':!n?'Not in the current text. A correction is still saved for later.':
+  'Found in '+places(n)+': '+list.slice(0,8).map(([w,c])=>w+' ×'+num(c)).join(', ')+(list.length>8?' …':'');
+}
+function addTyped(){
+ const {t,wrong,right}=typedPair();
+ if(!wrong||!right){say('Type the wrong word and the correct word.');return}
+ if(partsOf(wrong,t).join('')!==wrong||wrong===right){say(wrong===right?'Both words are the same.':'Type one wrong word, with no space or punctuation inside it. For a phrase, add a rule under Fixes.');return}
+ change(()=>addWordRule(wrong,right,t),n=>'Saved '+wrong+' → '+right+(n?'; corrected '+places(n)+'.':'.'));
+ $('cwrong').value=$('cright').value='';foundWords();
+}
+$('cadd').onclick=addTyped;
+$('cwrong').oninput=foundWords;
+$('cright').onkeydown=e=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey)addTyped()};
+
 let tm;$('in').addEventListener('input',()=>{docBuf=null;$('st').textContent='';clearTimeout(tm);tm=setTimeout(run,150)});
 fromS.onchange=toS.onchange=()=>run();$('eng').onchange=$('num').onchange=()=>run();
 $('swap').onclick=()=>{const a=fromS.value;fromS.value=toS.value;toS.value=a;$('in').value=$('out').value;docBuf=null;run()};
 $('clr').onclick=()=>{$('in').value='';$('out').value='';docBuf=null;$('st').textContent='';run()};
-let cc=0;$('clrfx').onclick=()=>{if(!cc){$('clrfx').textContent='Tap again to delete all';cc=setTimeout(()=>{cc=0;$('clrfx').textContent='Clear all saved fixes'},3000);return}clearTimeout(cc);cc=0;$('clrfx').textContent='Clear all saved fixes';fx={};rules=[];saveFx();run()};
+let cc=0;$('clrfx').onclick=()=>{if(!cc){$('clrfx').textContent='Tap again to delete all';cc=setTimeout(()=>{cc=0;$('clrfx').textContent='Clear all saved fixes'},3000);return}clearTimeout(cc);cc=0;$('clrfx').textContent='Clear all saved fixes';fx={};rules=[];okw=new Set();saveFx();run();say('')};
 $('copy').onclick=async()=>{try{await copyText($('out').value);$('st').textContent='Copied.'}catch(e){$('out').select();$('st').textContent='Select and copy the output manually.'}};
 $('up').onclick=()=>$('file').click();
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -906,11 +1174,11 @@ async function procXlsx(z,f,t){
   xfsEl.appendChild(nx);xfs.push(nx);xfsEl.setAttribute('count',xfs.length);
   sc.set(o,xfs.length-1);return xfs.length-1;
  };
- const cellFont=new Map();
+ const cellFont=new Map(),uses=new Map();
  for(const sh of sheets)for(const c of sh.d.getElementsByTagNameNS(S_NS,'c')){
   if(c.getAttribute('t')!=='s')continue;
   const v=getChild(c,'v');if(!v)continue;
-  const i=+v.textContent;if(!cellFont.has(i))cellFont.set(i,fname(+c.getAttribute('s')||0));
+  const i=+v.textContent;uses.set(i,(uses.get(i)||0)+1);if(!cellFont.has(i))cellFont.set(i,fname(+c.getAttribute('s')||0));
  }
  const xo=(cf,strict)=>({font,strict,space:true,
   fontOf:tk=>{const rp=tk.r&&getChild(tk.r,'rPr'),rf=rp&&kids(rp,'rFont')[0];return (rf&&rf.getAttribute('val'))||cf||''},
@@ -926,7 +1194,9 @@ async function procXlsx(z,f,t){
   sstD=xparse(await sstF.async('string'));
   kids(sstD.documentElement,'si').forEach((si,i)=>{
    const tk=sstTokens(si),before=joined(tk);
+   REC_N=uses.get(i)||1;
    if(convGroups(tk,f,t,xo(cellFont.get(i),false))){convIdx.add(i);strMap.set(before,joined(tk))}
+   REC_N=1;
   });
  }
  for(const sh of sheets){
@@ -1048,7 +1318,7 @@ $('dl').onclick=async()=>{
   $('st').textContent='Preparing file…';
   let blob,name,extra='';
   if(docBuf){
-   const ext=extOf(docName);REC=new Map();let r,rec;try{r=await convertFile(docBuf,ext,f,t)}finally{rec=REC;REC=null}makeReport(rec,f,t,docName);
+   const buf=docBuf,ext=extOf(docName),{res:r,rec}=await record(()=>convertFile(buf,ext,f,t));makeReport(rec,f,t,docName);
    blob=r.blob;name=docName.replace(/\.[^.]+$/,'')+'-'+t+'.'+ext;
    if(r.n===0)extra=' No text matching the From setting was found, so nothing was changed. Check the From font.';
    if(r.enc==='ANSI')extra=' Saved as ANSI so legacy apps read it; set the text font to '+FONT[t]+' to view it.';
@@ -1076,19 +1346,23 @@ const msg=m=>{$('fxmsg').textContent=m};
 function renderFixes(){const b=$('fixlist');b.innerHTML='';
  const add=(label,del)=>{const r=document.createElement('div');r.className='fx';const sp=document.createElement('span');sp.textContent=label;const x=document.createElement('button');x.textContent='\u00d7';x.title='Delete';x.onclick=()=>{del();saveFx();run()};r.append(sp,x);b.append(r)};
  Object.keys(fx).slice(0,300).forEach(k=>{const i=k.indexOf('|'),d=k.slice(0,i),w=k.slice(i+1);add('['+d.replace('>','\u2192')+'] '+w+'  \u2192  '+fx[k],()=>delete fx[k])});
- rules.forEach((r,i)=>add('[rule '+r.d.replace('>','\u2192')+', '+(r.s==='out'?'output':'input')+'] '+r.f+'  \u2192  '+r.r,()=>rules.splice(i,1)));
+ const older=Math.max(0,rules.length-300); /* bulk corrections can make many; this list is redrawn often */
+ rules.forEach((r,i)=>i<older||add((r.s==='word'?'[word, '+(r.d==='uni'?'Unicode':'legacy')+' output] ':'[rule '+r.d.replace('>','\u2192')+', '+(r.s==='out'?'output':'input')+'] ')+r.f+'  \u2192  '+r.r,()=>rules.splice(i,1)));
+ if(older)b.append(el('p','st',older+' older rule(s) are not listed; Export fixes includes them.'));
+ if(okw.size)add(okw.size+' word(s) marked correct (\u00d7 warns about them again)',()=>okw.clear());
  if(!b.children.length)b.innerHTML='<p class="st">No saved fixes yet.</p>'}
 $('radd').onclick=()=>{const f=$('rf').value;if(!f){msg('Type the text to find.');return}
  rules.push({d:NL(fromS.value)+'>'+NL(toS.value),s:$('rs').value,f,r:$('rr').value});saveFx();$('rf').value=$('rr').value='';run();msg('Rule saved for '+NL(fromS.value)+' \u2192 '+NL(toS.value)+'.')};
 $('svedits').onclick=()=>{const f=fromS.value,t=toS.value,tk=x=>x.split(/\s+/).filter(Boolean);
- const ins=tk($('in').value),cur=tk(conv($('in').value,f,t)),ed=tk($('out').value);
+ const ins=tk($('in').value),cur=tk(quiet(()=>conv($('in').value,f,t))),ed=tk($('out').value);
  if(ed.length!==cur.length||ins.length!==cur.length){msg('Your edit changed the number of words, so it cannot be matched. Fix words one by one in the list above, or add a rule.');return}
- let n=0;ed.forEach((e,i)=>{if(e!==cur[i]){fx[fk(f,t,ins[i])]=e;n++}});saveFx();run();msg(n?n+' fix(es) saved and applied.':'No changes found in the output.')};
-$('fxexp').onclick=async()=>{try{await saveFile('nepali-converter-fixes.json',JSON.stringify({fixes:fx,rules},null,1),'application/json');msg('Fixes exported.')}catch(e){msg(e&&e.code==='declined'?'Export cancelled.':'Export failed: '+(e&&(e.code||e.message)||e))}};
+ let n=0;quiet(()=>ed.forEach((e,i)=>{if(e!==cur[i]){correct(ins[i],f,t,e);n++}}));saveFx();run();msg(n?n+' fix(es) saved and applied.':'No changes found in the output.')};
+$('fxexp').onclick=async()=>{try{await saveFile('nepali-converter-fixes.json',JSON.stringify({fixes:fx,rules,ok:[...okw]},null,1),'application/json');msg('Fixes exported.')}catch(e){msg(e&&e.code==='declined'?'Export cancelled.':'Export failed: '+(e&&(e.code||e.message)||e))}};
 $('fximp').onclick=()=>$('fxfile').click();
 $('fxfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());let n=0;
  for(const k in (j.fixes||{})){if(typeof j.fixes[k]==='string'){fx[k]=j.fixes[k];n++}}
- for(const r of (j.rules||[]))if(r&&r.f&&r.d&&!rules.some(x=>x.d===r.d&&x.s===r.s&&x.f===r.f)){rules.push({d:r.d,s:r.s==='src'?'src':'out',f:String(r.f),r:String(r.r||'')});n++}
+ for(const r of (j.rules||[]))if(r&&r.f&&r.d&&!rules.some(x=>x.d===r.d&&x.s===r.s&&x.f===r.f)){rules.push({d:r.d,s:r.s==='src'||r.s==='word'?r.s:'out',f:String(r.f),r:String(r.r||'')});n++}
+ for(const w of (j.ok||[]))if(typeof w==='string'&&!okw.has(w)){okw.add(w);n++}
  saveFx();run();msg(n+' item(s) imported.')}catch(err){msg('That file is not a valid fixes file.')}e.target.value=''};
 /* Typing guide */
 function buildGuide(){
@@ -1172,8 +1446,9 @@ function applyDetect(det){
  if(!det.key)return 'No Nepali text or font found, so From was left as it is.';
  let from=det.key;
  if(det.generic&&from!=='uni'&&LEG.includes(fromS.value))from=fromS.value;
- fromS.value=from;
- if(toS.value===from)toS.value=from==='uni'?'pre':'uni';
+ const was=fromS.value;fromS.value=from;
+ /* From and To already both set to this: a font or size change, so leave To alone */
+ if(toS.value===from&&was!==from)toS.value=from==='uni'?'pre':'uni';
  const nm=n=>n==='uni'?'Unicode':NM[n];
  let msg='Detected '+nm(det.key)+' ('+det.pct+'% of the Nepali text); From set to '+nm(from)+'.';
  if(det.second&&det.second[1]>=15)msg+=' It also contains '+nm(det.second[0])+' ('+det.second[1]+'%), which will be left alone or mis-converted: check the result.';
@@ -1221,34 +1496,48 @@ function analyze(src,out,f,t){
    if(/[{}|\\~`^\[\]]/.test(w))fl.push({k:'err',m:'Leftover keyboard symbol'});
    if(/र\u094D$/.test(w))fl.push({k:'chk',m:'Ends with a dangling र् (reph)'});
    else if(/^[\u0915-\u0939]\u094D$/.test(w))fl.push({k:'chk',m:'Lone half letter'});
-   else if(/\u094D$/.test(w)&&!OK_HAL.test(w))fl.push({k:'chk',m:'Ends with a half letter (halant): check the spelling'});
+   else if(/\u094D$/.test(w)&&!OK_HAL.test(w))fl.push({k:'chk',m:'Ends with a half letter (halant): check the spelling',sub:w.slice(-2)});
   }
  }else if(LEG.includes(t)&&DEVN.test(out))fl.push({k:'err',m:'Some Nepali characters could not be converted'});
  return fl;
 }
 
 /* ---------- Spelling-variant warnings (Unicode output) ---------- */
-const SPELL_PAIRS=[['चिन्ह','चिह्न'],['ब्रम्ह','ब्रह्म'],['ब्रम्हा','ब्रह्मा'],['ब्राम्हण','ब्राह्मण'],['ब्रम्हाण्ड','ब्रह्माण्ड'],['उज्वल','उज्ज्वल'],['उज्जवल','उज्ज्वल'],['अत्याधिक','अत्यधिक'],['अन्तराष्ट्रिय','अन्तर्राष्ट्रिय'],['अन्तरास्ट्रिय','अन्तर्राष्ट्रिय'],['पुरूष','पुरुष'],['गुरू','गुरु'],['परिक्षा','परीक्षा'],['परिक्षण','परीक्षण'],['समिक्षा','समीक्षा'],['प्रतिक्षा','प्रतीक्षा'],['निरिक्षण','निरीक्षण'],['सुचना','सूचना'],['सुचि','सूची'],['सूचि','सूची'],['कार्यलय','कार्यालय'],['शुरु','सुरु'],['शुरू','सुरु'],['सुरू','सुरु'],['उर्जा','ऊर्जा'],['द्बारा','द्वारा'],['बर्ष','वर्ष'],['ब्यवस्था','व्यवस्था'],['ब्यक्ति','व्यक्ति'],['ब्यापार','व्यापार'],['ब्यवसाय','व्यवसाय'],['बिभाग','विभाग'],['बिकास','विकास'],['बिद्यालय','विद्यालय'],['बिद्यार्थी','विद्यार्थी'],['बिषय','विषय'],['बिवरण','विवरण'],['अन्तरगत','अन्तर्गत'],['अनुसुची','अनुसूची'],['उद्धेश्य','उद्देश्य'],['विश्लेषन','विश्लेषण'],['स्विकार','स्वीकार'],['स्विकृत','स्वीकृत'],['स्थानिय','स्थानीय'],['उत्कृष्ठ','उत्कृष्ट'],['जेष्ठ','ज्येष्ठ'],['पुजा','पूजा'],['सम्वन्ध','सम्बन्ध'],['श्रृंखला','शृङ्खला'],['श्रृङ्खला','शृङ्खला'],['आवस्यकता','आवश्यकता'],['धन्यबाद','धन्यवाद'],['सुभकामना','शुभकामना'],['विद्यार्थि','विद्यार्थी'],['कर्मचारि','कर्मचारी'],['अधिकारि','अधिकारी'],['जानकारि','जानकारी'],['नेपालि','नेपाली']];
-const SPELL=new Map(SPELL_PAIRS);
+const SPELL_KINDS={
+ 'ब / व':[['द्बारा','द्वारा'],['बर्ष','वर्ष'],['ब्यवस्था','व्यवस्था'],['ब्यक्ति','व्यक्ति'],['ब्यापार','व्यापार'],['ब्यवसाय','व्यवसाय'],['बिभाग','विभाग'],['बिकास','विकास'],['बिद्यालय','विद्यालय'],['बिद्यार्थी','विद्यार्थी'],['बिषय','विषय'],['बिवरण','विवरण'],['सम्वन्ध','सम्बन्ध'],['धन्यबाद','धन्यवाद']],
+ 'ह्रस्व / दीर्घ (short / long vowel)':[['पुरूष','पुरुष'],['गुरू','गुरु'],['परिक्षा','परीक्षा'],['परिक्षण','परीक्षण'],['समिक्षा','समीक्षा'],['प्रतिक्षा','प्रतीक्षा'],['निरिक्षण','निरीक्षण'],['सुचना','सूचना'],['सुचि','सूची'],['सूचि','सूची'],['सुरू','सुरु'],['उर्जा','ऊर्जा'],['अनुसुची','अनुसूची'],['स्विकार','स्वीकार'],['स्विकृत','स्वीकृत'],['स्थानिय','स्थानीय'],['पुजा','पूजा'],['विद्यार्थि','विद्यार्थी'],['कर्मचारि','कर्मचारी'],['अधिकारि','अधिकारी'],['जानकारि','जानकारी'],['नेपालि','नेपाली']],
+ 'श / स':[['शुरु','सुरु'],['शुरू','सुरु'],['आवस्यकता','आवश्यकता'],['सुभकामना','शुभकामना']],
+ 'joined letters and others':[['चिन्ह','चिह्न'],['ब्रम्ह','ब्रह्म'],['ब्रम्हा','ब्रह्मा'],['ब्राम्हण','ब्राह्मण'],['ब्रम्हाण्ड','ब्रह्माण्ड'],['उज्वल','उज्ज्वल'],['उज्जवल','उज्ज्वल'],['अत्याधिक','अत्यधिक'],['अन्तराष्ट्रिय','अन्तर्राष्ट्रिय'],['अन्तरास्ट्रिय','अन्तर्राष्ट्रिय'],['कार्यलय','कार्यालय'],['अन्तरगत','अन्तर्गत'],['उद्धेश्य','उद्देश्य'],['विश्लेषन','विश्लेषण'],['उत्कृष्ठ','उत्कृष्ट'],['जेष्ठ','ज्येष्ठ'],['श्रृंखला','शृङ्खला'],['श्रृङ्खला','शृङ्खला']]
+};
+const SPELL=new Map(),SPELL_KIND=new Map();
+for(const [kind,list] of Object.entries(SPELL_KINDS))for(const [a,b] of list){SPELL.set(a,b);SPELL_KIND.set(a,kind)}
 const SPSUF=new Set(['','ले','को','का','की','मा','लाई','बाट','सँग','देखि','नै','पनि','हरू','हरु','हरूले','हरुले','हरूको','हरुको','हरूलाई','हरुलाई','हरूमा','हरुमा','हरूबाट','हरुबाट']);
 function spell(out,t){
  if(t!=='uni')return null;
  const m=out.match(/^([^\u0900-\u097F]*)([\u0900-\u0963\u0965-\u097F]+)([\s\S]*)$/);if(!m)return null;
- const pre=m[1],core=m[2],post=m[3];let fixed=core;
- for(let k=core.length;k>=3;k--){const b=core.slice(0,k);if(SPELL.has(b)&&SPSUF.has(core.slice(k))){fixed=SPELL.get(b)+core.slice(k);break}}
+ const pre=m[1],core=m[2],post=m[3];let fixed=core,pair=null;
+ for(let k=core.length;k>=3;k--){const b=core.slice(0,k);if(SPELL.has(b)&&SPSUF.has(core.slice(k))){pair=[b,SPELL.get(b)];fixed=pair[1]+core.slice(k);break}}
  const i=fixed.indexOf('हरु');if(i>0)fixed=fixed.slice(0,i)+'हरू'+fixed.slice(i+3);
- return fixed!==core?{from:core,to:pre+fixed+post,word:fixed}:null;
+ if(fixed===core)return null;
+ return{from:core,to:pre+fixed+post,word:fixed,pair,
+  kind:pair?SPELL_KIND.get(pair[0]):'ह्रस्व / दीर्घ (short / long vowel)',label:pair?pair[0]+' → '+pair[1]:'हरु → हरू'};
 }
 
 /* ---------- Original-vs-converted report ---------- */
-let REC=null,lastReport=null;
-function convTok(w,f,t){const r=convTok0(w,f,t);if(REC){const e=REC.get(w);if(e)e.n++;else if(REC.size<60000)REC.set(w,{o:r,n:1})}return r}
+let REC=null,REC_N=1,lastReport=null,WM=null,WMkey='';
+function convTok(w,f,t){
+ if(WMkey!==NL(t)+fxVer){WM=wordMap(t);WMkey=NL(t)+fxVer}
+ let r=convTok0(w,f,t);
+ if(fx[fk(f,t,w)]===undefined)r=fixWords(r,t,WM);
+ if(REC){const e=REC.get(w);if(e)e.n+=REC_N;else if(REC.size<60000)REC.set(w,{o:r,n:REC_N})}
+ return r;
+}
 function makeReport(rec,f,t,name){
  const rows=[];let total=0;
  for(const [w,e] of rec){
-  const an=analyze(w,e.o,f,t);
+  const {an,sp}=flagsOf(w,e.o,f,t);
   if(e.o===w&&!an.length&&!/[A-Za-z\u0900-\u097F]/.test(w))continue;
-  total+=e.n;rows.push({w,o:e.o,n:e.n,kept:e.o===w,an,sp:spell(e.o,t)});
+  total+=e.n;rows.push({w,o:e.o,n:e.n,kept:e.o===w,an,sp});
  }
  const rank=r=>r.an.length?0:r.sp?1:r.kept?3:2;
  rows.sort((a,b)=>rank(a)-rank(b)||b.n-a.n);
@@ -1280,10 +1569,9 @@ $('rpf').onchange=renderReport;
 $('rpbuild').onclick=async()=>{
  const f=fromS.value,t=toS.value;$('rpsum').textContent='Building report…';
  try{
-  REC=new Map();
-  if(docBuf)await convertFile(docBuf,extOf(docName),f,t);else conv($('in').value,f,t);
-  const rec=REC;REC=null;makeReport(rec,f,t,docBuf?docName:'Typed or pasted text');
- }catch(e){REC=null;$('rpsum').textContent='Could not build the report.'}
+  const buf=docBuf,name=docName,{rec}=await record(()=>buf?convertFile(buf,extOf(name),f,t):conv($('in').value,f,t));
+  makeReport(rec,f,t,buf?name:'Typed or pasted text');
+ }catch(e){$('rpsum').textContent='Could not build the report.'}
 };
 $('rpcsv').onclick=async()=>{
  if(!lastReport){$('rpsum').textContent='Build the report first.';return}
@@ -1447,7 +1735,7 @@ function showRuleCheck(){
  h+=tbl('Changed by your saved fixes or rules (the built-in rule is correct)',r.ov,['Preeti typed','You get','Built-in result']);
  box.innerHTML=h;
 }
-$('rcrun').onclick=showRuleCheck;
+$('rcrun').onclick=()=>quiet(showRuleCheck);
 showRuleCheck();
 
 /* ---------- Review-flagged shortcut ---------- */
