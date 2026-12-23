@@ -57,11 +57,12 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .toggle{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:5px 14px 5px 11px;border:1px solid var(--border);border-radius:999px;font-size:.85rem;cursor:pointer;user-select:none}
 .toggle input{width:16px;height:16px;margin:0;accent-color:var(--brand)}
 .toggle:has(input:checked){background:var(--brand-soft);border-color:transparent}
+.toggle:has(input:disabled){background:none;border-color:var(--border);opacity:.55;cursor:default}
 .numsel{display:inline-flex;align-items:center;gap:8px;max-width:100%;font-size:.85rem;color:var(--muted)}
 .numsel select{min-width:0;flex:1;min-height:36px;border-radius:999px;color:var(--text);font-size:.85rem}
 .savefmt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;flex-basis:100%;grid-column:1/-1}
 .savefmt .numsel{flex-basis:auto}
-.savefmt input{width:96px;min-height:36px;padding:5px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface-2);color:var(--text);font-size:.85rem}
+.savefmt input[type=number]{width:96px;min-height:36px;padding:5px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface-2);color:var(--text);font-size:.85rem}
 /* phones: From above To, with Swap and Detect beside them */
 @media (max-width:620px){
  .long{display:none}
@@ -207,7 +208,7 @@ body.dragging .dropover{display:grid}
 .job span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .job progress{display:block;width:100%;height:8px;accent-color:var(--brand)}
 
-@media (pointer:coarse){.pane textarea{resize:none}button,select,input[type=text],.savefmt input,.pager input{min-height:44px}.panehead button{min-width:44px}.toggle{min-height:40px}}
+@media (pointer:coarse){.pane textarea{resize:none}button,select,input[type=text],.savefmt input[type=number],.pager input{min-height:44px}.panehead button{min-width:44px}.toggle{min-height:40px}}
 </style>
 </head>
 <body>
@@ -282,6 +283,7 @@ body.dragging .dropover{display:grid}
    <label class="numsel" id="ofontbox">Font <select id="ofont"><option value="Mangal">Mangal</option><option value="Kalimati">Kalimati</option><option value="Kokila">Kokila</option><option value="Madan2">Madan 2</option></select></label>
    <span class="numsel" id="ofontnote" hidden></span>
    <label class="numsel">Size <input type="number" id="osize" min="1" max="400" step="0.5" inputmode="decimal"> pt</label>
+   <label class="toggle" id="fitbox"><input type="checkbox" id="fit" checked> Keep layout</label>
   </div>
   <input type="file" id="file" accept=".docx,.xlsx,.pptx,.txt,.text,.csv,.tsv,.doc,.xls,.ppt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,text/plain,text/csv,text/comma-separated-values,text/tab-separated-values" hidden>
  </div>
@@ -335,16 +337,17 @@ body.dragging .dropover{display:grid}
   <li>Everything is converted on your device. Your text and files are not uploaded anywhere.</li>
   <li>Each font has its own key table. Fantasy Himali and Himalb are different fonts: choose the one your text was typed in. If a word still converts wrongly, fix it once and it is remembered.</li>
   <li>Legacy text displays correctly only if that font is installed.</li>
-  <li>Word, Excel, PowerPoint and text files keep their layout, line and page breaks and formatting. Excel: only the font (and the size, if you set one) of converted cells changes; colour, borders, formats, formulas and sheet names stay.</li>
+  <li>Word, Excel, PowerPoint and text files keep their layout, line and page breaks and formatting. Excel: only the font, size and, where needed, the row height of converted cells change; colour, borders, number formats, formulas and sheet names stay.</li>
   <li>Large files, such as a 400-page document, are processed in steps: a progress bar shows how far it is and Cancel stops it. The two boxes show only the first part of a large file or of a very long paste, but the word list reads all of it, and saving and Copy include all of it.</li>
-  <li>Font and size for saved files: choose Mangal, Kalimati, Kokila or Madan 2 for Unicode output; legacy output always uses its own font. Leave Size empty to keep the original sizes. A size you enter applies to all converted text, including headings and slide titles; chart text keeps its size. Kokila looks smaller than the others at the same size. The computer that opens the file needs the font installed. To change the font or size of a file that is already Unicode, set both From and To to Unicode.</li>
+  <li>Font and size for saved files: choose Mangal, Kalimati, Kokila or Madan 2 for Unicode output; legacy output always uses its own font. A size you enter applies to all converted text, including headings and slide titles; chart text keeps its size. Kokila looks smaller than the others at the same size. The computer that opens the file needs the font installed. To change the font or size of a file that is already Unicode, set both From and To to Unicode.</li>
+  <li>Keep layout (on by default): Nepali fonts differ a lot in size, so the saved file gets sizes and line spacing to suit the new font, for example Preeti 14 pt becomes Mangal 10 pt, and lines and pages stay about where they were. Check the file before printing it. Untick the box to keep the original point sizes. It is not available for Madan 2, and is not used while a size is typed in.</li>
   <li>PowerPoint: slides, notes, tables, charts and SmartArt text are converted run by run. Text inside pictures, and data inside embedded chart workbooks, cannot be converted. Text files keep every line break and tab.</li>
   <li>English words: in Word files, runs set in a non-Nepali font (e.g. Times New Roman) are skipped automatically; in pasted text, common English words, acronyms, emails and links are kept, and the EN button next to any word keeps or releases it.</li>
   <li>Keyboard: <kbd>Ctrl</kbd>+<kbd>O</kbd> open a file, <kbd>Ctrl</kbd>+<kbd>S</kbd> save, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> copy the output, <kbd>Esc</kbd> close the typing guide.</li>
  </ul>
 </section>
 </main>
-<footer>Developed by Santosh Phuyal · Version <span id="ver">4.4.0</span></footer>
+<footer>Developed by Santosh Phuyal · Version <span id="ver">4.5.0</span></footer>
 <div id="dr" role="dialog" aria-label="Typing guide"></div><div class="backdrop" id="drb"></div>
 <div class="dropover" aria-hidden="true">Drop the file to convert it</div>
 <div class="job" id="job" hidden><div><p><span id="jobname" role="status"></span><b id="jobpct"></b></p><progress id="jobbar" max="100" value="0" aria-label="Progress"></progress></div><button id="jobstop">Cancel</button></div>
@@ -365,6 +368,24 @@ const FONT={uni:'Mangal',pre:'Preeti',kan:'Kantipur',him:'FONTASY_ HIMALI_ TT',h
 const outFont=t=>t==='uni'?$('ofont').value:FONT[t];
 /* Font size in points, or null to keep the original sizes */
 const outSize=()=>{const v=parseFloat($('osize').value);return v>0?Math.min(400,Math.max(1,Math.round(v*2)/2)):null};
+/* The room a font takes for the same Nepali words: width next to Preeti, and line height per point (0: unknown).
+   Measured from the font files; Mangal and Kokila from published metrics. Mangal 10 pt fills about what Preeti 14 pt does. */
+const METRICS=[[/preeti/i,1,1.022],[/kantipur/i,1,1],[/himali/i,1.5,1.41],[/sagar/i,.975,1.053],[/kanchan/i,.961,1],
+ [/mangal/i,1.416,1.68],[/kalimati/i,1.387,1.68],[/kokila/i,1.02,0]];
+const metricsOf=name=>{const m=METRICS.find(x=>x[0].test(name||''));return m?{w:m[1],h:m[2]}:null};
+/* other legacy fonts are drawn like Preeti; an unmeasured Unicode output font cannot be fitted */
+const targetMetrics=t=>metricsOf(outFont(t))||(t==='uni'?null:metricsOf('Preeti'));
+/* "Keep layout": for text set in the font name, how much to scale its size (k) and its line spacing (lf);
+   null when sizes are to stay as they are. h: line height of the output font */
+function layoutFit(f,t){
+ const to=$('fit').checked&&!outSize()&&targetMetrics(t);
+ return name=>{
+  if(!to)return null;
+  const from=metricsOf(name)||metricsOf(LEG.includes(f)?NM[f]:'Mangal')||metricsOf('Preeti'),k=from.w/to.w;
+  return{k,lf:from.h&&to.h?from.h/(to.h*k):1,h:to.h};
+ };
+}
+const scaled=(size,k)=>Math.max(1,Math.round(size*k*2)/2);
 /* Preeti -> Unicode. \uE000 reph, \uE001 ikar, \uE003 the hook stroke that turns प into फ, भ into झ, उ into ऊ */
 const P={a:'ब',b:'द',c:'अ',d:'म',e:'भ',f:'ा',g:'न',h:'ज',i:'ष्',j:'व',k:'प',l:'\uE001',m:'\uE003',n:'ल',o:'य',p:'उ',q:'त्र',r:'च',s:'क',t:'त',u:'ग',v:'ख',w:'ध',x:'ह',y:'थ',z:'श',
 A:'ब्',B:'द्य',C:'ऋ',D:'म्',E:'भ्',F:'ँ',G:'न्',H:'ज्',I:'क्ष्',J:'व्',K:'प्',L:'ी',M:'ः',N:'ल्',O:'इ',P:'ए',Q:'त्त',R:'च्',S:'क्',T:'त्',U:'ग्',V:'ख्',W:'ध्',X:'ह्',Y:'थ्',Z:'श्',
@@ -673,8 +694,14 @@ function showState(){
  const uni=toS.value==='uni';
  $('savefmt').hidden=file&&TXTX.includes(extOf(docName)); /* text files have no font */
  $('ofontbox').hidden=!uni;$('ofontnote').hidden=uni;$('ofontnote').textContent='Font: '+FONT[toS.value];
- $('osize').placeholder=file?'Original':'14';
+ $('fitbox').hidden=!file;
+ const fits=!!targetMetrics(toS.value),typed=!!outSize();
+ $('fit').disabled=!fits||typed;
+ $('fitbox').title=!fits?'Not available for this font':typed?'Not used while a size is typed in':
+  'Nepali fonts differ in size: Mangal 10 pt takes about the room of Preeti 14 pt. Sizes and line spacing are adjusted so that lines and pages stay about where they were. Untick to keep the point sizes.';
+ $('osize').placeholder=file?($('fit').checked&&fits?'Auto':'Original'):'14';
 }
+$('ofont').onchange=$('fit').onchange=$('osize').oninput=()=>showState();
 /* ---------- Word by word ---------- */
 const PAGE=200,STEP=100;
 let page=0,lastDoc=null,info=[],scan=null,rowsOnScreen=[];
@@ -973,64 +1000,134 @@ $('up').onclick=()=>$('file').click();
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const XML_NS='http://www.w3.org/XML/1998/namespace';
 const PRE_F=/preeti|kantipur|himal|fantasy|nepali|pcs|sagar|kanchan|fontasy|ganess|rukmini|suryodaya|meronepal/i;
-const INLINE_WRAP=new Set(['hyperlink','ins','smartTag','sdt','sdtContent','fldSimple','customXml']);
-const BREAK_TAGS=new Set(['br','cr','tab','drawing','pict','object','fldChar','instrText','pgNum','sym','footnoteReference','endnoteReference','commentReference']);
+const INLINE_WRAP=new Set(['hyperlink','ins','moveTo','smartTag','sdt','sdtContent','fldSimple','customXml','dir','bdo']);
+/* what may sit inside a word; anything else (tabs, breaks, pictures, footnote marks…) ends it */
+const IN_WORD=new Set(['pPr','rPr','sdtPr','sdtEndPr','proofErr','bookmarkStart','bookmarkEnd','commentRangeStart','commentRangeEnd','permStart','permEnd','lastRenderedPageBreak','softHyphen','del','moveFrom','moveFromRangeStart','moveFromRangeEnd','moveToRangeStart','moveToRangeEnd']);
 
-function getChild(el,name){return el?[...el.children].find(e=>e.localName===name)||null:null}
-function getFontFromRPr(rp){
+function getChild(el,name){for(let c=el&&el.firstElementChild;c;c=c.nextElementSibling)if(c.localName===name)return c;return null}
+const wval=e=>e?e.getAttributeNS(W,'val')||'':'';
+const isOn=e=>!!e&&!/^(0|false|off)$/.test(wval(e));
+/* the font for ordinary characters, or with cs for Devanagari; a theme font takes over from a named one */
+function getFontFromRPr(rp,theme,cs){
  const rf=getChild(rp,'rFonts');if(!rf)return '';
- return rf.getAttributeNS(W,'ascii')||rf.getAttributeNS(W,'hAnsi')||rf.getAttributeNS(W,'cs')||'';
+ const th=rf.getAttributeNS(W,cs?'cstheme':'asciiTheme')||(!cs&&rf.getAttributeNS(W,'hAnsiTheme'));
+ if(th)return (theme&&theme[/^major/.test(th)?'maj':'min'])||'theme';
+ return cs?rf.getAttributeNS(W,'cs')||'':rf.getAttributeNS(W,'ascii')||rf.getAttributeNS(W,'hAnsi')||'';
 }
+/* The styles of a Word file, for what a run or paragraph does not say itself */
 async function parseStyleFonts(z){
- const info={def:'',styles:{},basedOn:{},defPara:''};
- const sf=z.file('word/styles.xml');if(!sf)return info;
- const d=new DOMParser().parseFromString(await sf.async('string'),'application/xml');
- const dd=d.getElementsByTagNameNS(W,'docDefaults')[0];
- if(dd){const rpd=getChild(dd,'rPrDefault');info.def=getFontFromRPr(getChild(rpd,'rPr'))}
- for(const st of d.getElementsByTagNameNS(W,'style')){
-  const id=st.getAttributeNS(W,'styleId');if(!id)continue;
-  const bo=getChild(st,'basedOn');if(bo)info.basedOn[id]=bo.getAttributeNS(W,'val')||'';
-  if(st.getAttributeNS(W,'type')==='paragraph'&&st.getAttributeNS(W,'default')==='1')info.defPara=id;
-  info.styles[id]=getFontFromRPr(getChild(st,'rPr'));
+ const info={theme:await themeFonts(z),docRPr:null,docPPr:null,rPr:{},pPr:{},cond:{},basedOn:{},defPara:'',defTable:'',numFont:new Set()};
+ const read=async n=>z.file(n)?new DOMParser().parseFromString(await z.file(n).async('string'),'application/xml'):null;
+ const d=await read('word/styles.xml');
+ if(d){
+  const dd=d.getElementsByTagNameNS(W,'docDefaults')[0];
+  if(dd){info.docRPr=getChild(getChild(dd,'rPrDefault'),'rPr');info.docPPr=getChild(getChild(dd,'pPrDefault'),'pPr')}
+  for(const st of d.getElementsByTagNameNS(W,'style')){
+   const id=st.getAttributeNS(W,'styleId');if(!id)continue;
+   const bo=getChild(st,'basedOn');if(bo)info.basedOn[id]=wval(bo);
+   if(/^(1|true|on)$/.test(st.getAttributeNS(W,'default'))){
+    if(st.getAttributeNS(W,'type')==='paragraph')info.defPara=id;
+    if(st.getAttributeNS(W,'type')==='table')info.defTable=id;
+   }
+   info.rPr[id]=getChild(st,'rPr');info.pPr[id]=getChild(st,'pPr');
+   for(const c of st.children)if(c.localName==='tblStylePr')(info.cond[id]||(info.cond[id]={}))[c.getAttributeNS(W,'type')]=c;
+  }
+ }
+ /* list levels whose numbers have a font of their own */
+ const nd=await read('word/numbering.xml');
+ if(nd){
+  const own={};
+  for(const a of nd.getElementsByTagNameNS(W,'abstractNum'))own[a.getAttributeNS(W,'abstractNumId')]=[...a.getElementsByTagNameNS(W,'lvl')].filter(l=>getFontFromRPr(getChild(l,'rPr'))).map(l=>l.getAttributeNS(W,'ilvl'));
+  for(const n of nd.getElementsByTagNameNS(W,'num'))for(const l of own[wval(getChild(n,'abstractNumId'))]||[])info.numFont.add(n.getAttributeNS(W,'numId')+':'+l);
  }
  return info;
 }
-function resolveStyleFont(info,id,seen=new Set()){
- if(!id||seen.has(id))return '';seen.add(id);
- return info.styles[id]||resolveStyleFont(info,info.basedOn[id],seen);
-}
-function resolveRunFont(r,p,info){
- const rp=getChild(r,'rPr');
- let fn=getFontFromRPr(rp);if(fn)return fn;
- const rs=getChild(rp,'rStyle');
- if(rs){fn=resolveStyleFont(info,rs.getAttributeNS(W,'val'));if(fn)return fn}
- const pp=getChild(p,'pPr');
- fn=getFontFromRPr(getChild(pp,'rPr'));if(fn)return fn;
- const ps=getChild(pp,'pStyle');
- if(ps){fn=resolveStyleFont(info,ps.getAttributeNS(W,'val'));if(fn)return fn}
- if(info.defPara){fn=resolveStyleFont(info,info.defPara);if(fn)return fn}
- return info.def||'';
-}
-function rPrSignature(r){
- const rp=getChild(r,'rPr');if(!rp)return '';
- const parts=[];
- for(const ch of rp.children){
-  if(ch.localName==='rFonts'||ch.localName==='lang'||ch.localName==='noProof')continue;
-  parts.push(new XMLSerializer().serializeToString(ch));
+/* a style and those it is based on, the nearest first */
+function styleChain(info,id){const a=[];while(id&&id in info.rPr&&!a.includes(id)){a.push(id);id=info.basedOn[id]}return a}
+/* the paragraph's own style, or the default one */
+function paraStyles(p,info){const id=wval(getChild(getChild(p,'pPr'),'pStyle'));return styleChain(info,id in info.rPr?id:info.defPara)}
+const lastOfKind=(el,side)=>{for(let x=el[side];x;x=x[side])if(x.localName===el.localName)return false;return true};
+/* A table's style and look, read once: a large table is read in pieces, and the later ones have no tblPr
+   to find but carry these as attributes (see splitXml) */
+const tablePropsSeen=new WeakMap();
+function tableProps(tbl){
+ let x=tablePropsSeen.get(tbl);
+ if(!x){
+  const pr=getChild(tbl,'tblPr'),look=getChild(pr,'tblLook');
+  x={style:tbl.getAttribute('npstyle')||wval(getChild(pr,'tblStyle')),look,
+     bits:parseInt(wval(look)||tbl.getAttribute('nplook')||'04A0',16)};
+  tablePropsSeen.set(tbl,x);
  }
- return parts.join('');
+ return x;
 }
-/* w:rPr children must stay in schema order; these are the ones that follow w:sz / w:szCs */
-const AFTER_SZ=new Set(['highlight','u','effect','bdr','shd','fitText','vertAlign','rtl','cs','em','lang','eastAsianLayout','specVanish','oMath','rPrChange']);
+/* the table-style formatting (key: rPr or pPr) that reaches a paragraph, the weakest first */
+function tableFormats(p,info,key){
+ let tc=null,tr=null,tbl=null;
+ for(let c=p.parentNode;c&&!tbl;c=c.parentNode){
+  if(c.localName==='txbxContent')break;
+  if(c.localName==='tc')tc=tc||c;else if(c.localName==='tr')tr=tr||c;else if(c.localName==='tbl')tbl=c;
+ }
+ if(!tbl||!tc||!tr)return[];
+ const{style,look,bits}=tableProps(tbl);
+ const chain=styleChain(info,style||info.defTable).reverse();
+ const has=(name,bit)=>{const a=look&&look.getAttributeNS(W,name);return a?/^(1|true|on)$/.test(a):!!(bits&bit)};
+ const on=[];
+ if(has('firstColumn',0x80)&&lastOfKind(tc,'previousElementSibling'))on.push('firstCol');
+ if(has('lastColumn',0x100)&&lastOfKind(tc,'nextElementSibling'))on.push('lastCol');
+ if(has('lastRow',0x40)&&lastOfKind(tr,'nextElementSibling'))on.push('lastRow');
+ if(has('firstRow',0x20)&&!tbl.getAttribute('nprows')&&lastOfKind(tr,'previousElementSibling'))on.push('firstRow');
+ return[...chain.map(id=>info[key][id]),...on.flatMap(n=>chain.map(id=>getChild(info.cond[id]&&info.cond[id][n],key)))].filter(Boolean);
+}
+/* the font a run is shown in; cs: the one for Devanagari */
+function resolveRunFont(r,p,info,cs){
+ const rp=getChild(r,'rPr'),rs=wval(getChild(rp,'rStyle'));
+ const levels=[rp,...styleChain(info,rs).map(id=>info.rPr[id]),...paraStyles(p,info).map(id=>info.rPr[id]),...tableFormats(p,info,'rPr').reverse(),info.docRPr,getChild(getChild(p,'pPr'),'rPr')];
+ for(const other of [!!cs,!cs])for(const x of levels){const fn=getFontFromRPr(x,info.theme,other);if(fn)return fn}
+ return '';
+}
+/* Size (points), bold and italic of a run as Word shows it, for ordinary characters (lat) and for Devanagari
+   (cs: Word's second set, szCs/bCs/iCs, which styles often leave out) */
+function runLook(r,p,info){
+ const d=getChild(r,'rPr');
+ const levels=[tableFormats(p,info,'rPr'),...[paraStyles(p,info),styleChain(info,wval(getChild(d,'rStyle')))].map(c=>c.reverse().map(id=>info.rPr[id]))];
+ const nearest=(list,tag)=>list.reduce((e,rp)=>getChild(rp,tag)||e,null);
+ const size=tag=>(parseFloat(wval(getChild(d,tag)||nearest([info.docRPr,...levels.flat()],tag)))||20)/2;
+ const flag=tag=>{
+  const own=getChild(d,tag);if(own)return isOn(own);
+  let v=isOn(getChild(info.docRPr,tag)),seen=false;
+  for(const list of levels){const e=nearest(list,tag);if(e){v=seen?v!==isOn(e):isOn(e);seen=true}} /* bold in two kinds of style cancels out */
+  return v;
+ };
+ return{lat:{size:size('sz'),b:flag('b'),i:flag('i')},cs:{size:size('szCs'),b:flag('bCs'),i:flag('iCs')},forced:flag('cs')||flag('rtl')};
+}
+/* the line spacing a paragraph gets */
+function lineSpacing(p,info){
+ let line=240,rule='auto';
+ for(const pp of [info.docPPr,...tableFormats(p,info,'pPr'),...paraStyles(p,info).reverse().map(id=>info.pPr[id]),getChild(p,'pPr')]){
+  const sp=getChild(pp,'spacing');if(!sp)continue;
+  const l=sp.getAttributeNS(W,'line'),lr=sp.getAttributeNS(W,'lineRule');
+  if(l){line=+l;rule=lr||'auto'}else if(lr)rule=lr;
+ }
+ return{line,rule};
+}
+function numberHasFont(p,info){
+ const np=[getChild(p,'pPr'),...paraStyles(p,info).map(id=>info.pPr[id])].map(pp=>getChild(pp,'numPr')).find(Boolean);
+ return!!np&&info.numFont.has(wval(getChild(np,'numId'))+':'+(wval(getChild(np,'ilvl'))||'0'));
+}
+/* w:rPr and w:pPr children must stay in schema order */
+const RPR_ORDER='ins del moveFrom moveTo rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow emboss imprint noProof snapToGrid vanish webHidden color spacing w kern position sz szCs highlight u effect bdr shd fitText vertAlign rtl cs em lang eastAsianLayout specVanish oMath rPrChange'.split(' ');
+const PPR_ORDER='pStyle keepNext keepLines pageBreakBefore framePr widowControl numPr suppressLineNumbers pBdr shd tabs suppressAutoHyphens kinsoku wordWrap overflowPunct topLinePunct autoSpaceDE autoSpaceDN bidi adjustRightInd snapToGrid spacing ind contextualSpacing mirrorIndents suppressOverlap jc textDirection textAlignment textboxTightWrap outlineLvl divId cnfStyle rPr sectPr pPrChange'.split(' ');
+function wchild(d,parent,name,order){
+ let el=getChild(parent,name);
+ if(!el){el=d.createElementNS(W,'w:'+name);const at=order.indexOf(name);
+  parent.insertBefore(el,[...parent.children].find(c=>c.namespaceURI!==W||order.indexOf(c.localName)>at)||null)}
+ return el;
+}
 function setWordSize(d,rp,size){
- for(const tag of ['sz','szCs']){ /* szCs is the one Word uses for Devanagari */
-  let el=getChild(rp,tag);
-  if(!el){el=d.createElementNS(W,'w:'+tag);
-   rp.insertBefore(el,(tag==='sz'&&getChild(rp,'szCs'))||[...rp.children].find(c=>c.namespaceURI!==W||AFTER_SZ.has(c.localName))||null)}
-  el.setAttributeNS(W,'w:val',String(size*2));
- }
+ for(const tag of ['sz','szCs'])wchild(d,rp,tag,RPR_ORDER).setAttributeNS(W,'w:val',String(size*2)); /* szCs is the one Word uses for Devanagari */
 }
-function syncRunFormatting(d,r,font,toStyle,size){
+/* gives a converted run its font; now is how Word showed the run, want how the converted text must look */
+function syncRunFormatting(d,r,font,now,want){
  let rp=getChild(r,'rPr');
  if(!rp){rp=d.createElementNS(W,'w:rPr');r.insertBefore(rp,r.firstChild)}
  let rf=getChild(rp,'rFonts');
@@ -1038,34 +1135,26 @@ function syncRunFormatting(d,r,font,toStyle,size){
   rp.insertBefore(rf,sty?sty.nextSibling:rp.firstChild)}
  for(const a of ['asciiTheme','hAnsiTheme','cstheme','eastAsiaTheme'])rf.removeAttributeNS(W,a);
  for(const a of ['ascii','hAnsi','cs','eastAsia'])rf.setAttributeNS(W,'w:'+a,font);
- /* Keep visual size, bold, italic identical between ASCII (Preeti) and Complex Script (Unicode) */
- const syncPair=(lat,cs)=>{
-  const elL=getChild(rp,lat),elC=getChild(rp,cs);
-  if(toStyle==='uni'&&elL&&!elC){
-   const c=d.createElementNS(W,'w:'+cs);
-   for(const at of elL.attributes)c.setAttributeNS(at.namespaceURI,at.name,at.value);
-   rp.insertBefore(c,elL.nextSibling);
-  }else if(LEG.includes(toStyle)&&elC&&!elL){
-   const l=d.createElementNS(W,'w:'+lat);
-   for(const at of elC.attributes)l.setAttributeNS(at.namespaceURI,at.name,at.value);
-   rp.insertBefore(l,elC);
-  }
- };
- syncPair('sz','szCs');syncPair('b','bCs');syncPair('i','iCs');
- if(size)setWordSize(d,rp,size);
+ /* Devanagari reads the second set and other characters the first, so both must agree */
+ for(const [set,tags] of [[now.lat,['sz','b','i']],[now.cs,['szCs','bCs','iCs']]]){
+  if(set.size!==want.size)wchild(d,rp,tags[0],RPR_ORDER).setAttributeNS(W,'w:val',String(want.size*2));
+  [['b',tags[1]],['i',tags[2]]].forEach(([k,tag])=>{
+   if(set[k]===want[k])return;
+   const el=wchild(d,rp,tag,RPR_ORDER);
+   if(want[k])el.removeAttributeNS(W,'val');else el.setAttributeNS(W,'w:val','0');
+  });
+ }
 }
 function collectParagraphTokens(node,out){
  for(const ch of node.children){
   const ln=ch.localName;
-  if(ln==='pPr'||ln==='drawing'||ln==='pict'||ln==='p'||ln==='tbl')continue;
   if(ln==='r'){
    for(const rc of ch.children){
     if(rc.localName==='t')out.push({type:'t',t:rc,r:ch});
-    else if(BREAK_TAGS.has(rc.localName))out.push({type:'brk'});
+    else if(!IN_WORD.has(rc.localName))out.push({type:'brk'});
    }
-  }else if(INLINE_WRAP.has(ln)){
-   collectParagraphTokens(ch,out);
-  }
+  }else if(INLINE_WRAP.has(ln))collectParagraphTokens(ch,out);
+  else if(!IN_WORD.has(ln))out.push({type:'brk'});
  }
 }
 /* the text of one piece of a Word body, a line per paragraph */
@@ -1095,11 +1184,21 @@ const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 /* converts one piece of a Word part; true if it changed. dry: only record the words */
 function convDocx(d,f,t,o,dry){
  let changed=false;
- for(const p of d.getElementsByTagNameNS(W,'p')){
-  const toks=[];collectParagraphTokens(p,toks);
+ const styled=new Set(); /* runs that have their new look */
+ /* a fixed list: walking the live one while adding elements starts again from the top each time */
+ for(const p of [...d.getElementsByTagNameNS(W,'p')]){
+  const toks=[],done=new Set();let fit=null;
+  collectParagraphTokens(p,toks);
   const converted=convGroups(toks,f,t,{space:true,
-   fontOf:tk=>resolveRunFont(tk.r,p,o.styles),sigOf:tk=>rPrSignature(tk.r),
-   onRun:tk=>{if(!dry)syncRunFormatting(d,tk.r,o.font,t,o.size)}});
+   fontOf:tk=>resolveRunFont(tk.r,p,o.styles),
+   onRun:tk=>{
+    done.add(tk.t);
+    if(dry||styled.has(tk.r))return;styled.add(tk.r);
+    const now=runLook(tk.r,p,o.styles),was=f==='uni'||now.forced?now.cs:now.lat;
+    const runFit=o.fit(resolveRunFont(tk.r,p,o.styles,f==='uni'));
+    fit=fit||runFit;
+    syncRunFormatting(d,tk.r,o.font,now,{...was,size:o.size||(runFit?scaled(was.size,runFit.k):was.size)});
+   }});
   if(!converted||dry)continue;
   changed=true;
   /* Update paragraph mark rPr font if paragraph had converted legacy text so line height/spacing stays consistent */
@@ -1111,16 +1210,29 @@ function convDocx(d,f,t,o,dry){
   }
   if(prp){
    const prf=getChild(prp,'rFonts');
-   if(prf&&(!LEG.includes(f)||PRE_F.test(getFontFromRPr(prp)||''))){
+   /* when fitting, numbers with their own font keep the mark, and so their size */
+   if(prf&&(!LEG.includes(f)||PRE_F.test(getFontFromRPr(prp,o.styles.theme)))&&!(fit&&numberHasFont(p,o.styles))){
+    if(fit){const now=runLook(pp,p,o.styles);setWordSize(d,prp,scaled((f==='uni'?now.cs:now.lat).size,fit.k))}
     for(const a of ['asciiTheme','hAnsiTheme','cstheme','eastAsiaTheme'])prf.removeAttributeNS(W,a);
     for(const a of ['ascii','hAnsi','cs','eastAsia'])prf.setAttributeNS(W,'w:'+a,o.font);
+   }
+  }
+  /* the output font's lines are a different height: adjust multiple line spacing so that pages still break
+     where they did. Not where other text or a picture shares the paragraph. */
+  if(fit&&Math.abs(fit.lf-1)>.03&&!toks.some(x=>x.type==='t'&&!done.has(x.t)&&/\p{L}/u.test(x.t.textContent))
+    &&!['drawing','pict','object','oMath'].some(n=>p.getElementsByTagNameNS('*',n).length)){
+   const {line,rule}=lineSpacing(p,o.styles);
+   if(rule==='auto'){
+    if(!pp){pp=d.createElementNS(W,'w:pPr');p.insertBefore(pp,p.firstChild)}
+    const sp=wchild(d,pp,'spacing',PPR_ORDER);
+    sp.setAttributeNS(W,'w:line',String(Math.round(line*fit.lf)));sp.setAttributeNS(W,'w:lineRule','auto');
    }
   }
  }
  return changed;
 }
 async function procDocx(z,f,t,dry){
- const o={font:outFont(t),size:outSize(),styles:await parseStyleFonts(z)},parts=[];
+ const o={font:outFont(t),size:outSize(),fit:layoutFit(f,t),styles:await parseStyleFonts(z)},parts=[];
  for(const n of Object.keys(z.files).filter(n=>/^word\/(document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$/.test(n)))
   parts.push({n,s:await z.file(n).async('string')});
  await bySize(parts,x=>x.s.length,async x=>{
@@ -1175,7 +1287,10 @@ const local=q=>q.slice(q.indexOf(':')+1);
 async function splitXml(s,name){
  const outer=[],inner=[],parts=[],tags=new RegExp(XTAG.source,'g');let head=0,from=0,first=[],ended=false,n=0,m;
  /* before/after: the tags that are open where the piece starts and ends */
- const cut=to=>{parts.push({text:s.slice(from,to),before:first.map(e=>e.tag),after:inner.map(e=>'</'+e.q+'>').reverse()});from=to;first=inner.slice()};
+ /* a table's style stands at its start: a later piece of it gets that on the reopened <w:tbl> */
+ const reopen=e=>e.style===undefined&&!e.rows?e.tag:e.tag.slice(0,-1)+(e.style?' npstyle="'+e.style+'"':'')+(e.look?' nplook="'+e.look+'"':'')+(e.rows?' nprows="1"':'')+'>';
+ const table=()=>{for(let i=inner.length-1;i>=0;i--)if(local(inner[i].q)==='tbl')return inner[i]};
+ const cut=to=>{parts.push({text:s.slice(from,to),before:first,after:inner.map(e=>'</'+e.q+'>').reverse()});from=to;first=inner.map(reopen)};
  while((m=tags.exec(s))){
   if(!(++n%2e4))await progress(); /* scanning a very large part takes a while too */
   const tag=m[0],close=tag[1]==='/',empty=tag[tag.length-2]==='/';
@@ -1191,10 +1306,14 @@ async function splitXml(s,name){
     if(m.index>from||!parts.length)cut(m.index);
     return{head:s.slice(0,head),parts,end:outer.reverse().map(x=>'</'+x+'>').join(''),tail:s.slice(m.index)};
    }
-   inner.pop();ended=true;continue;
+   if(local(inner.pop().q)==='tr'&&table())table().rows=true;
+   ended=true;continue;
   }
   /* only between two elements, so that no enclosing tag is left empty */
   if(ended&&m.index-from>=PART&&inner.every(e=>DEEP.has(local(e.q))))cut(m.index);
+  if(/^<w:tbl(Style|Look)[\s\/>]/.test(tag)&&table()){
+   const v=/\sw:val="([^"<&]*)"/.exec(tag);if(v)table()[local(tag.slice(1).split(/[\s\/>]/)[0])==='tblStyle'?'style':'look']=v[1];
+  }
   if(!empty)inner.push({tag,q});
   ended=empty;
  }
@@ -1231,7 +1350,44 @@ function zipped(z,type){
  return Promise.race([made,job.stopped]).finally(()=>{job.packing=false;if(current===job)showJob()});
 }
 
-/* Shared engine: converts the runs of one paragraph/string, merging runs split mid-word, never crossing breaks */
+/* where in o, the conversion of the word w, the text typed before position d of w ends */
+function splitWord(w,o,d,f,t){
+ if(d<=0||o===w)return d; /* kept as typed: English words, numbers, spaces */
+ const plain=x=>convWord(x,f,t),whole=plain(w);
+ /* a sign typed before its consonant (ि in legacy fonts, a half letter or र् in either) goes with what follows */
+ const back=LEG.includes(f)?w[d-1]==='l'||plain(w.slice(0,d)).endsWith('\u094D'):w[d-1]==='\u094D';
+ /* the nearest cut that converts the same in two halves as in one, and does not split a letter from its signs */
+ for(let n=0;n<w.length;n++)for(const k of n?back?[d-n,d+n]:[d+n,d-n]:[d]){
+  if(k<=0)return 0;
+  if(k>=w.length)return o.length;
+  const a=plain(w.slice(0,k)),b=plain(w.slice(k));
+  if(a+b!==whole)continue;
+  /* a saved fix may have changed one side of the word */
+  const j=o===whole||o.startsWith(a)?a.length:o.endsWith(b)?o.length-b.length:-1;
+  if(j<0||t==='uni'&&j>0&&j<o.length&&(/[\u0900-\u0903\u093A-\u093C\u093E-\u094F\u0951-\u0957\u0962\u0963\u200C\u200D]/.test(o[j])||/[\u094D\u200D]/.test(o[j-1])))continue;
+  return j;
+ }
+ return o.length;
+}
+/* The conversion of texts joined together, cut back into one piece per text, so that every run keeps its own
+   formatting, link, comment or tracked change */
+function convParts(texts,f,t){
+ const all=texts.join('');
+ if(texts.length<2)return[conv(all,f,t)];
+ const words=all.split(/(\s+)/),outs=words.map(w=>w&&conv(w,f,t)),out=outs.join('');
+ /* a saved rule that spans words can only be applied to the whole text */
+ if(rules.length){const whole=quiet(()=>conv(all,f,t));if(whole!==out)return texts.map((x,i)=>i?'':whole)}
+ const cuts=[0];
+ for(let i=0,at=0,w=0,from=0,to=0;i<texts.length-1;i++){
+  at+=texts[i].length;
+  while(from+words[w].length<at){from+=words[w].length;to+=outs[w].length;w++}
+  const d=at-from;
+  cuts.push(Math.max(cuts[i],to+(d===words[w].length?outs[w].length:splitWord(words[w],outs[w],d,f,t))));
+ }
+ return texts.map((x,i)=>out.slice(cuts[i],i<texts.length-1?cuts[i+1]:out.length));
+}
+/* Shared engine: converts the runs of one paragraph/string together, never across breaks,
+   and gives each run its own part back */
 function convGroups(toks,f,t,o){
  const segs=[];let cur=[];
  const flush=()=>{if(cur.length){segs.push(cur);cur=[]}};
@@ -1241,35 +1397,26 @@ function convGroups(toks,f,t,o){
   if(LEG.includes(f)){ok=o.strict?!!(fn&&PRE_F.test(fn)):!(fn&&!PRE_F.test(fn))}
   if(f==='uni'&&!DEVN.test(txt)&&/[A-Za-z]/.test(txt))ok=false;
   if(!ok){flush();continue}
-  cur.push({...tk,sig:o.sigOf(tk)});
+  cur.push(tk);
  }
  flush();
  let did=false;
  for(const seg of segs){
-  if(f==='uni'&&!DEVN.test(seg.map(x=>x.t.textContent).join('')))continue;
-  const groups=[];let g=[seg[0]];
-  for(let i=1;i<seg.length;i++){
-   const prev=g[g.length-1],curr=seg[i];
-   const sp=/\s$/.test(prev.t.textContent)||/^\s/.test(curr.t.textContent);
-   if(curr.sig===prev.sig||!sp)g.push(curr);else{groups.push(g);g=[curr]}
-  }
-  groups.push(g);
-  for(const grp of groups){
-   const raw=grp.map(x=>x.t.textContent).join('');
-   if(f==='uni'&&!DEVN.test(raw))continue;
-   grp[0].t.textContent=conv(raw,f,t);
-   if(o.space)grp[0].t.setAttributeNS(XML_NS,'xml:space','preserve');
-   o.onRun(grp[0]);
-   for(let j=1;j<grp.length;j++){grp[j].t.textContent='';o.onRun(grp[j])}
-   did=true;
-  }
+  const texts=seg.map(x=>x.t.textContent);
+  if(f==='uni'&&!DEVN.test(texts.join('')))continue;
+  convParts(texts,f,t).forEach((s,i)=>{
+   seg[i].t.textContent=s;
+   if(o.space)seg[i].t.setAttributeNS(XML_NS,'xml:space','preserve');
+   /* English or digits beside Nepali text keep their own font */
+   if(f!=='uni'||s!==texts[i]||DEVN.test(s)||!/\S/.test(s))o.onRun(seg[i]);
+  });
+  did=true;
  }
  return did;
 }
 
 /* ---------- DrawingML (PowerPoint slides, notes, charts, Excel text boxes) ---------- */
 const DML_ORDER=['ln','noFill','solidFill','gradFill','blipFill','pattFill','grpFill','effectLst','effectDag','highlight','uLnTx','uLn','uFillTx','uFill','latin','ea','cs','sym','hlinkClick','hlinkMouseOver','rtl','extLst'];
-const SKIPA=new Set(['lang','altLang','dirty','err','smtClean','noProof']);
 function setFaces(rp,font){
  const d=rp.ownerDocument;
  for(const tag of ['latin','ea','cs']){
@@ -1288,56 +1435,141 @@ async function themeFonts(z){
  const g=k=>{const m=s.match(new RegExp('<a:'+k+'Font>\\s*<a:latin[^>]*typeface="([^"]*)"'));return m?m[1]:''};
  return{maj:g('major'),min:g('minor')};
 }
+/* a:pPr children must stay in schema order */
+const APPR_ORDER=['lnSpc','spcBef','spcAft','buClrTx','buClr','buSzTx','buSzPct','buSzPts','buFontTx','buFont','buNone','buAutoNum','buChar','buBlip','tabLst','defRPr','extLst'];
+const thousandths=v=>/%$/.test(v)?parseFloat(v)*1000:+v||0; /* of a percent */
+/* PowerPoint makes a line 1.2 x the size whatever the font, so with smaller text lines and gaps would
+   close up and bullets shrink: give them back what the sizes lost (k). Spacing in points stays. */
+function keepSpacing(d,p,base,k){
+ let pp=getChild(p,'pPr');
+ if(!pp){pp=d.createElementNS(A_NS,'a:pPr');p.insertBefore(pp,p.firstChild)}
+ const put=(name,old)=>{
+  if(old)pp.removeChild(old);
+  return pp.insertBefore(d.createElementNS(A_NS,'a:'+name),[...pp.children].find(c=>APPR_ORDER.indexOf(c.localName)>APPR_ORDER.indexOf(name))||null);
+ };
+ for(const tag of ['lnSpc','spcBef','spcAft']){
+  const own=getChild(pp,tag),pct=own&&getChild(own,'spcPct'),was=thousandths(own?pct&&pct.getAttribute('val'):base[tag]);
+  if(was)put(tag,own).appendChild(d.createElementNS(A_NS,'a:spcPct')).setAttribute('val',String(Math.round(was/k)));
+ }
+ const own=getChild(pp,'buSzPct')||getChild(pp,'buSzPts')||getChild(pp,'buSzTx'),bu=own||base.bu;
+ if(!bu||bu.localName!=='buSzPts'){
+  const was=bu&&bu.localName==='buSzPct'?thousandths(bu.getAttribute('val')):1e5;
+  put('buSzPct',own).setAttribute('val',String(Math.min(4e5,Math.round(was/k))));
+ }
+}
+/* o.defaults(p): what a paragraph inherits (see slideDefaults) */
 function procDML(d,f,t,o){
- const font=outFont(t),sz=o.size?String(o.size*100):'';let any=false;
+ const font=outFont(t),fitFor=o.fit||(()=>null);let any=false;
  const typeOf=rp=>{const l=rp?kids(rp,'latin')[0]:null;return l?(l.getAttribute('typeface')||''):''};
  const th=tf=>tf==='+mn-lt'?o.theme.min:tf==='+mj-lt'?o.theme.maj:tf.charAt(0)==='+'?'':tf;
- const opt={font,strict:o.strict,space:false,
-  fontOf:tk=>{
-   let fn=typeOf(getChild(tk.r,'rPr'));if(fn)return th(fn);
-   const p=tk.r.parentNode,pp=getChild(p,'pPr'),lv=((pp&&+pp.getAttribute('lvl'))||0)+1,ls=getChild(p.parentNode,'lstStyle');
-   if(ls){const lp=getChild(ls,'lvl'+lv+'pPr')||getChild(ls,'lvl1pPr');fn=typeOf(getChild(lp,'defRPr'));if(fn)return th(fn)}
-   return o.defFont||'';
-  },
-  sigOf:tk=>{const rp=getChild(tk.r,'rPr');if(!rp)return '';let s='';
-   for(const a of rp.attributes)if(!SKIPA.has(a.name))s+=a.name+'='+a.value+';';
-   for(const c of rp.children)if(!['latin','ea','cs','sym'].includes(c.localName))s+=new XMLSerializer().serializeToString(c);
-   return s},
-  onRun:tk=>{let rp=getChild(tk.r,'rPr');
-   if(!rp){rp=d.createElementNS(A_NS,'a:rPr');tk.r.insertBefore(rp,tk.r.firstChild)}
-   setFaces(rp,font);if(sz)rp.setAttribute('sz',sz)}};
- for(const p of d.getElementsByTagNameNS(A_NS,'p')){
-  const toks=[];
+ const fontOf=tk=>{
+  let fn=typeOf(getChild(tk.r,'rPr'));if(fn)return th(fn);
+  const p=tk.r.parentNode,pp=getChild(p,'pPr'),lv=((pp&&+pp.getAttribute('lvl'))||0)+1,ls=getChild(p.parentNode,'lstStyle');
+  if(ls){const lp=getChild(ls,'lvl'+lv+'pPr')||getChild(ls,'lvl1pPr');fn=typeOf(getChild(lp,'defRPr'));if(fn)return th(fn)}
+  return o.defFont||'';
+ };
+ for(const p of [...d.getElementsByTagNameNS(A_NS,'p')]){
+  const toks=[],done=new Set(),base=o.defaults?o.defaults(p):{};let fit=null;
   for(const ch of p.children){const ln=ch.localName;
    if(ln==='r'){const te=getChild(ch,'t');if(te)toks.push({type:'t',t:te,r:ch})}
    else if(ln==='br'||ln==='fld')toks.push({type:'brk'})}
-  if(convGroups(toks,f,t,opt)){
-   any=true;
-   const ep=getChild(p,'endParaRPr');
-   if(ep){setFaces(ep,font);if(sz)ep.setAttribute('sz',sz)}
-   /* "Shrink text on overflow" would scale the chosen size down */
-   const fit=sz&&getChild(getChild(p.parentNode,'bodyPr'),'normAutofit');
-   if(fit){fit.removeAttribute('fontScale');fit.removeAttribute('lnSpcReduction')}
-  }
+  /* the font, and the size: the one chosen, or the original one fitted to it */
+  const restyle=(rp,by)=>{
+   const was=+rp.getAttribute('sz')/100||base.size,size=o.size||(by&&was?scaled(was,by.k):0);
+   setFaces(rp,font);if(size)rp.setAttribute('sz',String(size*100));
+   if(by&&size)fit=by;
+  };
+  if(!convGroups(toks,f,t,{strict:o.strict,space:false,fontOf,onRun:tk=>{
+   done.add(tk.t);
+   const by=fitFor(fontOf(tk));
+   let rp=getChild(tk.r,'rPr');
+   if(!rp){rp=d.createElementNS(A_NS,'a:rPr');tk.r.insertBefore(rp,tk.r.firstChild)}
+   restyle(rp,by);
+  }}))continue;
+  any=true;
+  const ep=getChild(p,'endParaRPr');
+  if(ep)restyle(ep,fit);
+  /* "Shrink text on overflow" would scale the chosen size down */
+  const shrink=o.size&&getChild(getChild(p.parentNode,'bodyPr'),'normAutofit');
+  if(shrink){shrink.removeAttribute('fontScale');shrink.removeAttribute('lnSpcReduction')}
+  /* not where other text shares the paragraph: its lines keep their height */
+  if(fit&&Math.abs(fit.k-1)>.03&&!toks.some(x=>x.type==='t'&&!done.has(x.t)&&/\p{L}/u.test(x.t.textContent)))keepSpacing(d,p,base,fit.k);
  }
  return any;
 }
-function procChart(d,f,t,any){
+function procChart(d,f,t,any,fit){
  const font=outFont(t);
- const legFont=LEG.includes(f)&&[...d.getElementsByTagNameNS(A_NS,'latin')].some(e=>PRE_F.test(e.getAttribute('typeface')||''));
+ const legFont=LEG.includes(f)&&[...d.getElementsByTagNameNS(A_NS,'latin')].map(e=>e.getAttribute('typeface')||'').find(x=>PRE_F.test(x));
  let did=any;
  for(const sc of d.getElementsByTagNameNS(C_NS,'strCache'))for(const v of sc.getElementsByTagNameNS(C_NS,'v')){
   const tx=v.textContent;if(!tx.trim())continue;
   if(f==='uni'?!DEVN.test(tx):!legFont)continue;
   v.textContent=conv(tx,f,t);did=true;
  }
- if(did)for(const tag of ['latin','ea','cs'])for(const e of d.getElementsByTagNameNS(A_NS,tag))e.setAttribute('typeface',font);
+ if(did){
+  const by=fit&&fit(legFont||'');
+  if(by)for(const tag of ['defRPr','rPr','endParaRPr'])for(const e of d.getElementsByTagNameNS(A_NS,tag))if(e.getAttribute('sz'))e.setAttribute('sz',String(scaled(e.getAttribute('sz')/100,by.k)*100));
+  for(const tag of ['latin','ea','cs'])for(const e of d.getElementsByTagNameNS(A_NS,tag))e.setAttribute('typeface',font);
+ }
  return did;
+}
+
+/* What slide text inherits when it has no size of its own: from its placeholder on the layout and master,
+   else from the presentation. Read before anything is changed. */
+async function slideDefaults(z){
+ const read=async n=>z.file(n)?xparse(await z.file(n).async('string')):null;
+ const linked=async(n,kind)=>{ /* the part of this kind that part n points to */
+  const rels=await read(n.replace(/[^\/]+$/,'_rels/$&.rels'));
+  const rel=rels&&[...rels.getElementsByTagName('Relationship')].find(r=>(r.getAttribute('Type')||'').endsWith('/'+kind));
+  if(!rel)return '';
+  const path=[];
+  for(const x of (rel.getAttribute('Target')[0]==='/'?rel.getAttribute('Target').slice(1):n.replace(/[^\/]+$/,'')+rel.getAttribute('Target')).split('/'))
+   if(x==='..')path.pop();else if(x&&x!=='.')path.push(x);
+  return path.join('/');
+ };
+ const parts=new Map();
+ for(const n of Object.keys(z.files).filter(n=>/^ppt\/(presentation|slideLayouts\/slideLayout\d+|slideMasters\/slideMaster\d+)\.xml$/.test(n)))parts.set(n,await read(n));
+ const main=parts.get('ppt/presentation.xml');
+ const phOf=sp=>getChild(getChild(getChild(sp,'nvSpPr'),'nvPr'),'ph');
+ const kind=ph=>{const x=ph.getAttribute('type')||'obj';return/^(ctrTitle|title)$/.test(x)?'title':/^(dt|ftr|sldNum)$/.test(x)?x:'body'};
+ const shape=(doc,ph)=>{
+  if(!doc)return null;
+  const all=[...doc.getElementsByTagName('*')].filter(e=>e.localName==='sp'&&phOf(e)),idx=ph.getAttribute('idx');
+  return(idx&&all.find(e=>phOf(e).getAttribute('idx')===idx))||all.find(e=>kind(phOf(e))===kind(ph))||null;
+ };
+ const lstOf=sp=>getChild(getChild(sp,'txBody'),'lstStyle');
+ return async name=>{
+  const layout=/\/slides\//.test(name)?await linked(name,'slideLayout'):/\/slideLayouts\//.test(name)?name:'';
+  const master=layout?await linked(layout,'slideMaster'):/\/slideMasters\//.test(name)?name:'';
+  const lay=layout!==name?parts.get(layout):null,mas=parts.get(master);
+  const find=(doc,tag)=>doc&&[...doc.getElementsByTagName('*')].find(e=>e.localName===tag);
+  const styles={title:find(mas,'titleStyle'),body:find(mas,'bodyStyle')},other=find(mas,'otherStyle'),all=find(main,'defaultTextStyle');
+  /* the list styles a shape takes over, looked up once for all its paragraphs */
+  const seen=new Map();
+  const inherited=sp=>{
+   let lists=seen.get(sp);
+   if(!lists){
+    const ph=sp&&phOf(sp);lists=[all];
+    if(ph)lists=[lstOf(shape(lay,ph)),mas&&master!==name?lstOf(shape(mas,ph)):null,kind(ph) in styles?styles[kind(ph)]:other,all];
+    seen.set(sp,lists);
+   }
+   return lists;
+  };
+  return p=>{
+   let sp=p.parentNode;while(sp&&sp.localName!=='sp')sp=sp.parentNode;
+   const lv=((+(getChild(p,'pPr')||p).getAttribute('lvl')||0)+1),lists=[getChild(p.parentNode,'lstStyle'),...inherited(sp)];
+   const levels=lists.map(l=>getChild(l,'lvl'+lv+'pPr')).filter(Boolean);
+   const first=(...names)=>levels.flatMap(l=>names.map(n=>getChild(l,n))).find(Boolean);
+   const size=levels.map(l=>+(getChild(l,'defRPr')||l).getAttribute('sz')).find(Boolean);
+   const pct=(tag,none)=>{const e=first(tag),c=e&&getChild(e,'spcPct');return e?c?c.getAttribute('val'):0:none};
+   return{size:(size||1800)/100,lnSpc:pct('lnSpc',1e5),spcBef:pct('spcBef',0),spcAft:pct('spcAft',0),bu:first('buSzTx','buSzPct','buSzPts')};
+  };
+ };
 }
 
 /* ---------- PowerPoint ---------- */
 async function procPptx(z,f,t,dry){
- const theme=await themeFonts(z);let defFont=theme.min,count=0;
+ const theme=await themeFonts(z),fit=layoutFit(f,t),inherit=await slideDefaults(z);let defFont=theme.min,count=0;
  if(LEG.includes(f)){
   for(const n of Object.keys(z.files).filter(x=>/^ppt\/(slideMasters|slideLayouts)\/[^\/]+\.xml$/.test(x))){
    const s=await z.file(n).async('string');
@@ -1349,8 +1581,10 @@ async function procPptx(z,f,t,dry){
  for(const [i,n] of names.entries()){
   const d=xparse(await z.file(n).async('string'));
   const strict=/\/(slideLayouts|slideMasters|notesMasters|handoutMasters)\//.test(n);
-  let any=procDML(d,f,t,{theme,defFont,strict,size:/\/charts\//.test(n)?null:outSize()});
-  if(/\/charts\//.test(n))any=procChart(d,f,t,any);
+  /* slide text is fitted; notes and SmartArt only where they state a size */
+  const chart=/\/charts\//.test(n),slide=/\/(slides|slideLayouts|slideMasters)\//.test(n);
+  let any=procDML(d,f,t,{theme,defFont,strict,size:chart?null:outSize(),fit:chart?null:fit,defaults:slide?await inherit(n):null});
+  if(chart)any=procChart(d,f,t,any,fit);
   if(any){if(!dry)z.file(n,xser(d));count++}
   await progress((i+1)/names.length);
  }
@@ -1382,15 +1616,22 @@ const sstTokens=si=>{
 };
 const plainSi=si=>[...si.getElementsByTagNameNS(S_NS,'t')].filter(e=>e.parentNode.localName!=='rPh').map(e=>e.textContent).join('');
 async function procXlsx(z,f,t,dry){
- const font=outFont(t),size=outSize(),theme=await themeFonts(z);let count=0;
- const setSz=el=>{if(!size)return;let s=kids(el,'sz')[0];if(!s){s=el.ownerDocument.createElementNS(S_NS,'sz');el.appendChild(s)}s.setAttribute('val',size)};
+ const font=outFont(t),size=outSize(),fit=layoutFit(f,t),theme=await themeFonts(z);let count=0;
+ const szOf=el=>{const s=el&&kids(el,'sz')[0];return s?+s.getAttribute('val')||0:0};
+ /* the chosen size, or else the original size fitted to the new font */
+ const setSz=(el,name,was)=>{
+  const by=fit(name),v=size||(by?scaled(szOf(el)||was,by.k):0);if(!v)return;
+  let s=kids(el,'sz')[0];if(!s){s=el.ownerDocument.createElementNS(S_NS,'sz');el.appendChild(s)}s.setAttribute('val',v)};
  const sheets=[];
  for(const n of byNum(z,/^xl\/worksheets\/sheet\d+\.xml$/))sheets.push({n,s:await z.file(n).async('string')});
  const sf=z.file('xl/styles.xml'),sd=sf?xparse(await sf.async('string')):null;
  const fontsEl=sd&&sd.getElementsByTagNameNS(S_NS,'fonts')[0],xfsEl=sd&&sd.getElementsByTagNameNS(S_NS,'cellXfs')[0];
  const fonts=fontsEl?kids(fontsEl,'font'):[],xfs=xfsEl?kids(xfsEl,'xf'):[];
- const fname=s=>{const xf=xfs[s]||xfs[0];if(!xf)return '';const fo=fonts[+xf.getAttribute('fontId')||0],nm=fo&&kids(fo,'name')[0];return nm?(nm.getAttribute('val')||''):''};
- /* A cell whose text is converted gets a cloned style identical in every way (colour, borders, fill, alignment, number format) except the font name and any chosen size */
+ const fontAt=s=>{const xf=xfs[s]||xfs[0];return xf?fonts[+xf.getAttribute('fontId')||0]:null};
+ const fname=s=>{const fo=fontAt(s),nm=fo&&kids(fo,'name')[0];return nm?(nm.getAttribute('val')||''):''};
+ const fsize=s=>szOf(fontAt(s))||11;
+ const wraps=s=>{const xf=xfs[s]||xfs[0],al=xf&&kids(xf,'alignment')[0];return!!al&&/^(1|true)$/.test(al.getAttribute('wrapText')||'')};
+ /* A cell whose text is converted gets a cloned style identical in every way (colour, borders, fill, alignment, number format) except the font name and size */
  const sc=new Map();
  const styleFor=o=>{
   if(!xfsEl||!fontsEl||!fonts.length)return o;
@@ -1398,28 +1639,30 @@ async function procXlsx(z,f,t,dry){
   const xf=xfs[o]||xfs[0];if(!xf)return o;
   const nf=(fonts[+xf.getAttribute('fontId')||0]||fonts[0]).cloneNode(true);
   let nm=kids(nf,'name')[0];if(!nm){nm=sd.createElementNS(S_NS,'name');nf.appendChild(nm)}
-  nm.setAttribute('val',font);setSz(nf);
+  setSz(nf,nm.getAttribute('val'),11);nm.setAttribute('val',font);
   for(const g of ['scheme','charset','family'])kids(nf,g).forEach(e=>nf.removeChild(e));
   fontsEl.appendChild(nf);fonts.push(nf);fontsEl.setAttribute('count',fonts.length);
   const nx=xf.cloneNode(true);nx.setAttribute('fontId',fonts.length-1);nx.setAttribute('applyFont','1');
   xfsEl.appendChild(nx);xfs.push(nx);xfsEl.setAttribute('count',xfs.length);
   sc.set(o,xfs.length-1);return xfs.length-1;
  };
- const cellFont=new Map(),uses=new Map();
+ const cellFont=new Map(),cellSize=new Map(),uses=new Map();
  await share(0,.3,()=>bySize(sheets,x=>x.s.length,x=>eachPart(x.s,'sheetData',d=>{
   for(const c of d.getElementsByTagNameNS(S_NS,'c')){
    if(c.getAttribute('t')!=='s')continue;
    const v=getChild(c,'v');if(!v)continue;
-   const i=+v.textContent;uses.set(i,(uses.get(i)||0)+1);if(!cellFont.has(i))cellFont.set(i,fname(+c.getAttribute('s')||0));
+   const i=+v.textContent;uses.set(i,(uses.get(i)||0)+1);if(!cellFont.has(i)){cellFont.set(i,fname(+c.getAttribute('s')||0));cellSize.set(i,fsize(+c.getAttribute('s')||0))}
   }
  })));
- const xo=(cf,strict)=>({font,strict,space:true,
-  fontOf:tk=>{const rp=tk.r&&getChild(tk.r,'rPr'),rf=rp&&kids(rp,'rFont')[0];return (rf&&rf.getAttribute('val'))||cf||''},
-  sigOf:tk=>{const rp=tk.r&&getChild(tk.r,'rPr');if(!rp)return '';let s='';
-   for(const c of rp.children)if(!['rFont','scheme','charset','family'].includes(c.localName))s+=new XMLSerializer().serializeToString(c);return s},
-  onRun:tk=>{const rp=tk.r&&getChild(tk.r,'rPr');if(!rp)return;
-   let rf=kids(rp,'rFont')[0];if(!rf){rf=rp.ownerDocument.createElementNS(S_NS,'rFont');rp.insertBefore(rf,rp.firstChild)}
-   rf.setAttribute('val',font);setSz(rp);for(const g of ['scheme','family','charset'])kids(rp,g).forEach(e=>rp.removeChild(e))}});
+ /* cf, cs: font and size of the cell, for rich text runs that have none of their own */
+ const xo=(cf,strict,cs)=>{
+  const fontOf=tk=>{const rp=tk.r&&getChild(tk.r,'rPr'),rf=rp&&kids(rp,'rFont')[0];return (rf&&rf.getAttribute('val'))||cf||''};
+  return{strict,space:true,fontOf,
+   onRun:tk=>{const rp=tk.r&&getChild(tk.r,'rPr');if(!rp)return;
+    setSz(rp,fontOf(tk),cs||11);
+    let rf=kids(rp,'rFont')[0];if(!rf){rf=rp.ownerDocument.createElementNS(S_NS,'rFont');rp.insertBefore(rf,rp.firstChild)}
+    rf.setAttribute('val',font);for(const g of ['scheme','family','charset'])kids(rp,g).forEach(e=>rp.removeChild(e))}};
+ };
  const joined=toks=>toks.map(x=>x.t.textContent).join('');
  const strMap=new Map(),convIdx=new Set();
  const sstF=z.file('xl/sharedStrings.xml');
@@ -1430,13 +1673,14 @@ async function procXlsx(z,f,t,dry){
    for(const si of kids(d.documentElement,'si')){
     const tk=sstTokens(si),before=joined(tk);
     REC_N=uses.get(i)||1;
-    if(convGroups(tk,f,t,xo(cellFont.get(i),false))){convIdx.add(i);strMap.set(before,joined(tk));changed=true}
+    if(convGroups(tk,f,t,xo(cellFont.get(i),false,cellSize.get(i)))){convIdx.add(i);strMap.set(before,joined(tk));changed=true}
     REC_N=1;i++;
    }
    return changed&&!dry;
   }));
   if(out!==s)z.file('xl/sharedStrings.xml',out);
  }
+ const grown=new Set();
  await share(.6,1,()=>bySize(sheets,x=>x.s.length,async sh=>{
   const s=await eachPart(sh.s,'sheetData',d=>{
    let ch=false;
@@ -1444,11 +1688,17 @@ async function procXlsx(z,f,t,dry){
     const ty=c.getAttribute('t'),s0=+c.getAttribute('s')||0;let hit=false;
     if(ty==='s'){const v=getChild(c,'v');hit=!!v&&convIdx.has(+v.textContent)}
     else if(ty==='inlineStr'){const is=getChild(c,'is');
-     if(is){const tk=sstTokens(is),before=joined(tk);hit=convGroups(tk,f,t,xo(fname(s0),false));if(hit)strMap.set(before,joined(tk))}}
+     if(is){const tk=sstTokens(is),before=joined(tk);hit=convGroups(tk,f,t,xo(fname(s0),false,fsize(s0)));if(hit)strMap.set(before,joined(tk))}}
     if(hit&&!dry){
      c.setAttribute('s',styleFor(s0));ch=true;
-     /* Let Excel refit the row to the new size, unless its height was set by hand */
-     const row=c.parentNode;if(size&&!/^(1|true)$/.test(row.getAttribute('customHeight')||''))row.removeAttribute('ht');
+     /* Let Excel refit the row to a new size, or if a fitted line no longer fits it. A height set by hand
+        stays, except that wrapped lines of a taller font need it to grow with them. */
+     const row=c.parentNode,by=fit(fname(s0)),ht=+row.getAttribute('ht');
+     if(!/^(1|true)$/.test(row.getAttribute('customHeight')||'')){
+      if(size||by&&ht<scaled(fsize(s0),by.k)*by.h)row.removeAttribute('ht');
+     }else if(by&&by.lf<1&&ht&&wraps(s0)&&!grown.has(row)){
+      grown.add(row);row.setAttribute('ht',String(Math.min(409.5,Math.round(ht/by.lf*4)/4)));
+     }
     }
    }
    return ch;
@@ -1459,14 +1709,15 @@ async function procXlsx(z,f,t,dry){
  /* Comments / notes */
  for(const n of Object.keys(z.files).filter(x=>/^xl\/comments\d*\.xml$/.test(x))){
   const d=xparse(await z.file(n).async('string'));let any=false;
-  for(const tx of d.getElementsByTagNameNS(S_NS,'text'))if(convGroups(sstTokens(tx),f,t,xo('',true)))any=true;
+  for(const tx of d.getElementsByTagNameNS(S_NS,'text'))if(convGroups(sstTokens(tx),f,t,xo('',true,9)))any=true;
   if(any){z.file(n,xser(d));count++}
  }
  /* Text boxes, shapes and charts */
  for(const n of Object.keys(z.files).filter(x=>/^xl\/(drawings\/drawing|charts\/chart)\d+\.xml$/.test(x))){
   const d=xparse(await z.file(n).async('string'));
-  let any=procDML(d,f,t,{theme,defFont:theme.min,strict:false,size:/\/charts\//.test(n)?null:size});
-  if(/\/charts\//.test(n))any=procChart(d,f,t,any);
+  const chart=/\/charts\//.test(n);
+  let any=procDML(d,f,t,{theme,defFont:theme.min,strict:false,size:chart?null:size,fit:chart?null:fit,defaults:()=>({size:11,lnSpc:1e5})});
+  if(chart)any=procChart(d,f,t,any,fit);
   if(any){z.file(n,xser(d));count++}
  }
  /* Excel tables: column names must always equal the header cell text, or Excel reports a corrupt file */

@@ -3,6 +3,10 @@
 Converts Preeti, Kantipur, Fantasy Himali, Himalb, Sagarmatha and Kanchan text to Unicode and back,
 including Word, Excel, PowerPoint and text files. Everything runs on your device; nothing is uploaded.
 
+Nepali fonts differ a lot in size, so a saved file gets text sizes and line spacing to suit its new font (Preeti
+14 pt becomes Mangal 10 pt, for example) and lines and pages stay about where they were. Untick **Keep layout**
+to keep the original point sizes.
+
 - **Web:** https://santoshphuyala.github.io/Nepali-font-converter/
 - **Android (APK) and Windows (setup.exe):** download from [`distribution/`](distribution/), which holds the
   latest build of `main`.
