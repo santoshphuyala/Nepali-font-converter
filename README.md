@@ -4,15 +4,12 @@ Converts Preeti, Kantipur, Fantasy Himali, Himalb, Sagarmatha and Kanchan text t
 including Word, Excel, PowerPoint and text files. Everything runs on your device; nothing is uploaded.
 
 - **Web:** https://santoshphuyala.github.io/Nepali-font-converter/
-- **Android (APK) and Windows (setup.exe), version 4.2.0:** download from [`distribution/`](distribution/):
-  [APK](https://github.com/santoshphuyala/Nepali-font-converter/raw/main/distribution/Nepali-Font-Converter-4.2.0-test.apk) ·
-  [setup.exe](https://github.com/santoshphuyala/Nepali-font-converter/raw/main/distribution/Nepali-Font-Converter-4.2.0-setup.exe).
-  The folder is not updated automatically; newer builds appear under [Actions](https://github.com/santoshphuyala/Nepali-font-converter/actions/workflows/build.yml)
-  and, for version tags, on the [Releases](https://github.com/santoshphuyala/Nepali-font-converter/releases) page.
+- **Android (APK) and Windows (setup.exe):** download from [`distribution/`](distribution/), which holds the
+  latest approved build of `main`.
 
 Installing: Android asks you to allow installing apps from your browser or file manager. The Windows
 installer is not code-signed, so SmartScreen may warn; choose **More info → Run anyway**.
-The APK in `distribution/` is signed with a temporary key (`-test`): uninstall an older copy before installing it.
+An APK whose name ends in `-test` is signed with a temporary key: uninstall an older copy before installing it.
 
 ## Development
 
@@ -28,6 +25,18 @@ npm run desktop:build    # build the Windows installer (on Windows)
 
 `index.html` is the whole app. `android/` is the [Capacitor](https://capacitorjs.com) project and
 `src-tauri/` the [Tauri](https://tauri.app) project; each adds a native "Save as" dialog.
+
+## Builds (asked for, not automatic)
+
+The [Build apps](https://github.com/santoshphuyala/Nepali-font-converter/actions/workflows/build.yml) workflow runs the
+tests on every push and pull request. It builds the APK and setup.exe only after you approve: open the waiting run,
+press **Review deployments**, tick **rebuild**, then **Approve and deploy**. If more work is still coming, leave it;
+a newer push cancels the older request. An approved build of `main` also replaces the files in `distribution/`.
+To ask for a build at any time, press **Run workflow** on that page.
+
+One-time setup: **Settings → Environments → rebuild** (create it if it is not listed) → tick **Required reviewers**,
+add yourself, leave **Prevent self-review** off, then **Save protection rules**. Until this is done the workflow
+refuses to build.
 
 ## Signing the Android app (do this before sharing the APK)
 
@@ -53,4 +62,5 @@ Then add these under **Settings → Secrets and variables → Actions**:
 
 1. Change the version in `package.json` and in the footer of `index.html`, then run `npm install`.
 2. Merge to `main`.
-3. Push a matching tag: `git tag v4.1.0 && git push origin v4.1.0`. The workflow publishes the release.
+3. Push a matching tag: `git tag v4.1.0 && git push origin v4.1.0`. Approve the build; the workflow then
+   publishes the release.
