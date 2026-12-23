@@ -300,3 +300,105 @@ test('bundled JSZip is the version listed in package.json', () => {
   const header = readFileSync('vendor/jszip.min.js', 'utf8').slice(0, 100);
   assert.ok(header.includes(`JSZip v${pkg.devDependencies.jszip} `), header);
 });
+
+const WNS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const partOf = async (blob, name = 'word/document.xml') =>
+  (await JSZip.loadAsync(Buffer.from(await blob.arrayBuffer()))).file(name).async('string');
+
+test('a large part converted in pieces gives the same XML as converted whole, tables included', async () => {
+  const { run } = load({ Blob });
+  const p = text => `<w:p><w:r><w:rPr><w:rFonts w:ascii="Preeti" w:hAnsi="Preeti"/></w:rPr><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
+  const row = (...cells) => `<w:tr>\n <w:trPr/>${cells.map(c => `<w:tc><w:tcPr/>${c}</w:tc>`).join('\n ')}\n</w:tr>`;
+  const table = (...rows) => `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol/></w:tblGrid>${rows.join('<!-- > -->')}</w:tbl>`;
+  const control = `<w:sdt><w:sdtPr><w:alias w:val="a>b"/></w:sdtPr><w:sdtContent>${p('g]kfn')}${p('ljsf;')}</w:sdtContent></w:sdt>`;
+  const body = p('g]kfn') + table(row(p('ljsf;'), table(row(p('g]kfn'))) + p('e|d0f')), row(control, '<w:p/>')) + '<w:p/>' + p('/fi6«');
+  const xml = `<?xml version="1.0"?><w:document xmlns:w="${WNS}"><w:body>${body}</w:body></w:document>`;
+  const zip = new JSZip();
+  zip.file('word/document.xml', xml);
+  const docx = await zip.generateAsync({ type: 'nodebuffer' });
+  const convert = async size => {
+    run(`PART = ${size}`);
+    const { blob } = await run('convertFile')(docx, 'docx', 'pre', 'uni');
+    return run('s => xser(xparse(s))')(await partOf(blob));
+  };
+  const whole = await convert(1e9);
+  assert.match(whole, /भ्रमण/);
+  /* every way of cutting it: from one element per piece up to several paragraphs */
+  for (let size = 1; size < xml.length; size += 23) assert.equal(await convert(size), whole, `piece size ${size}`);
+  run('PART = 1');
+  /* with the smallest pieces the tables really were cut, down to the paragraphs of a cell */
+  const depths = await run('async s => (await splitXml(s, "body")).parts.map(p => p.before.length)')(xml);
+  assert.ok(depths.length > 8 && Math.max(...depths) >= 4, String(depths));
+});
+
+test('a long job locks the app, shows its progress and can be cancelled', async () => {
+  const { $, run } = load();
+  const job = run(`runJob('Working…', async () => {
+    for (let i = 0; i < 1000; i++) { await new Promise(r => setTimeout(r, 10)); await progress(i / 1000); }
+  })`);
+  assert.equal(run('busy()'), true);
+  await new Promise(r => setTimeout(r, 600));
+  assert.equal($('job').hidden, false);
+  assert.equal($('jobname').textContent, 'Working…');
+  assert.ok($('jobbar').value > 0);
+  $('jobstop').onclick();
+  await assert.rejects(job, e => e === run('CANCELLED'));
+  assert.equal(run('busy()'), false);
+  assert.equal($('job').hidden, true);
+});
+
+test('a change to a long word list is applied behind the progress bar', async () => {
+  const page = typed('बिकास बिकासको');
+  const { $, run } = page;
+  run('BIG = 1');
+  $('cwrong').value = 'बिकास';
+  $('cright').value = 'विकास';
+  $('cadd').onclick();
+  assert.equal(run('busy()'), true);
+  await run('chain');
+  assert.equal($('out').value, 'विकास विकासको');
+  assert.equal(rowsOf(page)[1].querySelector('input').value, 'विकासको');
+  assert.match($('wmsg').textContent, /corrected 2 places/);
+  assert.equal(run('busy()'), false);
+});
+
+test('a very long paste is handled like a file, and saved whole', async () => {
+  const page = load({ Blob });
+  const { $, run, window } = page;
+  const saved = [];
+  window.saveFile = async (name, blob) => saved.push({ name, blob });
+  const paste = new window.Event('paste', { cancelable: true });
+  const text = 'g]kfn ljsf;\n'.repeat(20000) + 'e|d0f';
+  Object.defineProperty(paste, 'clipboardData', { value: { getData: () => text } });
+  $('in').dispatchEvent(paste);
+  assert.ok(paste.defaultPrevented);
+  do await fileRead(page); while (run('busy() || reading()'));
+  assert.ok($('in').value.length <= 50000 && $('in').readOnly);
+  assert.equal($('incount').textContent, 'First part shown, of 40,001 words');
+  assert.equal($('dllabel').textContent, 'Save as Word');
+  assert.equal(rowsOf(page).length, 3);
+  await $('dl').onclick();
+  assert.equal(saved[0].name, 'nepali-text-uni.docx');
+  const xml = await partOf(saved[0].blob);
+  assert.equal(xml.split('<w:p>').length - 1, 20001);
+  assert.match(xml, /भ्रमण<\/w:t>/);
+
+  /* a file that cannot be read leaves the open text whole, not just the part in the boxes */
+  const shown = $('in').value;
+  await run('openFile(new File(["not a zip"], "broken.docx"))');
+  assert.match($('st').textContent, /^Could not read that file/);
+  assert.equal($('in').value, shown);
+  await $('dl').onclick();
+  assert.equal((await partOf(saved[1].blob)).split('<w:p>').length - 1, 20001);
+
+  /* a short paste replaces it as ordinary text */
+  const short = new window.Event('paste', { cancelable: true });
+  Object.defineProperty(short, 'clipboardData', { value: { getData: () => 'e|d0f' } });
+  $('in').dispatchEvent(short);
+  assert.equal($('in').value, 'e|d0f');
+  assert.equal($('out').value, 'भ्रमण');
+  assert.ok(!$('in').readOnly);
+  assert.doesNotMatch($('st').textContent, /very long/);
+  $('clr').onclick();
+  assert.ok(!$('in').readOnly && !$('in').value);
+});
