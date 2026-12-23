@@ -96,22 +96,34 @@ test('saves Word files in the chosen font and size; legacy text keeps its own fo
   const legacy = await convert('kan');
   assert.match(legacy, /w:cs="Kantipur"/);
   assert.match(legacy, /<w:szCs w:val="24"\/>/);
-  /* an empty size keeps the original one */
+  /* an empty size keeps the layout: 14 pt Preeti is written as 10 pt Kalimati, on closer lines */
   $('osize').value = '';
-  assert.match(await convert('uni'), /<w:sz w:val="28"\/><w:szCs w:val="28"\/>/);
+  const fitted = await convert('uni');
+  assert.match(fitted, /<w:sz w:val="20"\/><w:szCs w:val="20"\/>/);
+  assert.match(fitted, /<w:spacing w:line="203" w:lineRule="auto"\/>/);
+  /* unticked, or with a font that has not been measured, the sizes stay as they were */
+  for (const [fit, font] of [[false, 'Kalimati'], [true, 'Madan2']]) {
+    $('fit').checked = fit;
+    $('ofont').value = font;
+    const kept = await convert('uni');
+    assert.match(kept, /<w:sz w:val="28"\/><w:szCs w:val="28"\/>/);
+    assert.doesNotMatch(kept, /w:spacing/);
+  }
 });
+
+/** Zips `files` into an Office file, converts it from Preeti to Unicode and opens the saved file. */
+async function converted(run, ext, files) {
+  const zip = new JSZip();
+  for (const [name, xml] of Object.entries(files)) zip.file(name, xml);
+  const { blob } = await run('convertFile')(await zip.generateAsync({ type: 'nodebuffer' }), ext, 'pre', 'uni');
+  return JSZip.loadAsync(Buffer.from(await blob.arrayBuffer()));
+}
 
 test('a chosen size also applies to PowerPoint and Excel text', async () => {
   const { run, $ } = load({ Blob });
   $('ofont').value = 'Madan2';
   $('osize').value = '20';
-  const convert = async (ext, files) => {
-    const zip = new JSZip();
-    for (const [name, xml] of Object.entries(files)) zip.file(name, xml);
-    const { blob } = await run('convertFile')(await zip.generateAsync({ type: 'nodebuffer' }), ext, 'pre', 'uni');
-    return JSZip.loadAsync(Buffer.from(await blob.arrayBuffer()));
-  };
-  const pptx = await convert('pptx', {
+  const pptx = await converted(run, 'pptx', {
     'ppt/slides/slide1.xml': '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:txBody><a:bodyPr><a:normAutofit fontScale="62500"/></a:bodyPr><a:p><a:r><a:rPr sz="4400"><a:latin typeface="Preeti"/></a:rPr><a:t>g]kfn</a:t></a:r></a:p></p:txBody></p:sld>',
   });
   const slide = await pptx.file('ppt/slides/slide1.xml').async('string');
@@ -120,13 +132,75 @@ test('a chosen size also applies to PowerPoint and Excel text', async () => {
   assert.doesNotMatch(slide, /fontScale/);
 
   const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
-  const xlsx = await convert('xlsx', {
+  const xlsx = await converted(run, 'xlsx', {
     'xl/styles.xml': `<styleSheet ${S}><fonts><font><sz val="11"/><name val="Preeti"/></font></fonts><cellXfs><xf fontId="0"/></cellXfs></styleSheet>`,
     'xl/sharedStrings.xml': `<sst ${S}><si><t>g]kfn</t></si></sst>`,
     'xl/worksheets/sheet1.xml': `<worksheet ${S}><sheetData><row r="1" ht="15"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>`,
   });
   assert.match(await xlsx.file('xl/styles.xml').async('string'), /<sz val="20"\/><name val="Madan2"\/>/);
   assert.doesNotMatch(await xlsx.file('xl/worksheets/sheet1.xml').async('string'), /ht="15"/);
+});
+
+const theme = face => `<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:fontScheme name="t"><a:majorFont><a:latin typeface="${face}"/></a:majorFont><a:minorFont><a:latin typeface="${face}"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>`;
+
+test('Word formatting from styles, themes and links survives the conversion', async () => {
+  const { run, $ } = load({ Blob });
+  $('ofont').value = 'Kalimati';
+  const preeti = text => run('u2p')(text, 'pre');
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const font = '<w:rPr><w:rFonts w:ascii="Preeti" w:hAnsi="Preeti"/></w:rPr>';
+  const themed = '<w:rPr><w:rFonts w:asciiTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi"/></w:rPr>';
+  const r = (text, rpr = font) => `<w:r>${rpr}<w:t xml:space="preserve">${text}</w:t></w:r>`;
+  const docx = await converted(run, 'docx', {
+    'word/theme/theme1.xml': theme('Calibri'),
+    'word/styles.xml': `<w:styles ${W}><w:style w:type="paragraph" w:styleId="Head"><w:rPr><w:rFonts w:ascii="Preeti" w:hAnsi="Preeti"/><w:b/><w:sz w:val="36"/></w:rPr></w:style></w:styles>`,
+    'word/document.xml': `<w:document ${W}><w:body>`
+      + `<w:p><w:pPr><w:pStyle w:val="Head"/></w:pPr>${r(preeti('शीर्षक'), '')}</w:p>`
+      + `<w:p><w:pPr>${font}</w:pPr>${r(preeti('आर्थिक') + ' ')}<w:hyperlink>${r(preeti('विभाग'))}</w:hyperlink>${r(' Office', themed)}</w:p>`
+      + '</w:body></w:document>',
+  });
+  const [head, body] = (await docx.file('word/document.xml').async('string')).split('</w:p>');
+  /* the style's 18 pt and bold reach the Devanagari: 13 pt Kalimati, with bCs as the style only says b */
+  assert.match(head, /<w:bCs\/>.*<w:sz w:val="26"\/><w:szCs w:val="26"\/>/);
+  assert.match(body, /<w:hyperlink><w:r>(?:(?!<\/w:r>).)*>विभाग<\/w:t><\/w:r><\/w:hyperlink>/);
+  /* English in a theme font is left alone */
+  assert.match(body, /w:asciiTheme="minorHAnsi"(?:(?!<\/w:r>).)*> Office<\/w:t>/);
+  /* a legacy font chosen through the theme is recognised */
+  const zip = new JSZip();
+  zip.file('word/theme/theme1.xml', theme('Preeti'));
+  zip.file('word/document.xml', `<w:document ${W}><w:body><w:p>${r(preeti('नेपाल सरकार'), themed)}</w:p></w:body></w:document>`);
+  assert.equal((await run('detectFonts')(await zip.generateAsync({ type: 'nodebuffer' }), 'docx')).key, 'pre');
+});
+
+test('slides and sheets are fitted to the new font', async () => {
+  const { run, $ } = load({ Blob });
+  $('ofont').value = 'Kalimati';
+  const A = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+  const shape = inner => `<p:sp><p:nvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:txBody><a:bodyPr/>${inner}</p:txBody></p:sp>`;
+  const pptx = await converted(run, 'pptx', {
+    /* size and spacing come from the layout */
+    'ppt/slides/slide1.xml': `<p:sld ${A}>${shape('<a:p><a:r><a:rPr><a:latin typeface="Preeti"/></a:rPr><a:t>g]kfn</a:t></a:r></a:p>')}</p:sld>`,
+    'ppt/slides/_rels/slide1.xml.rels': '<Relationships><Relationship Id="rId1" Type="http://x/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>',
+    'ppt/slideLayouts/slideLayout1.xml': `<p:sldLayout ${A}>${shape('<a:lstStyle><a:lvl1pPr><a:lnSpc><a:spcPct val="90000"/></a:lnSpc><a:spcBef><a:spcPct val="20000"/></a:spcBef><a:defRPr sz="3200"/></a:lvl1pPr></a:lstStyle>')}</p:sldLayout>`,
+  });
+  /* 32 pt becomes 23; PowerPoint's lines follow the size alone, so the spacing gives back what the size lost */
+  const slide = await pptx.file('ppt/slides/slide1.xml').async('string');
+  assert.match(slide, /sz="2300"/);
+  assert.match(slide, /<a:lnSpc><a:spcPct val="124830"\/><\/a:lnSpc><a:spcBef><a:spcPct val="27740"\/><\/a:spcBef><a:buSzPct val="138700"\/>/);
+
+  const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const row = (n, attrs) => `<row r="${n}" ${attrs}><c r="A${n}" t="s" s="1"><v>0</v></c></row>`;
+  const xlsx = await converted(run, 'xlsx', {
+    'xl/styles.xml': `<styleSheet ${S}><fonts><font><sz val="14"/><name val="Preeti"/></font></fonts><cellXfs><xf fontId="0"/><xf fontId="0"><alignment wrapText="1"/></xf></cellXfs></styleSheet>`,
+    'xl/sharedStrings.xml': `<sst ${S}><si><t>g]kfn</t></si></sst>`,
+    'xl/worksheets/sheet1.xml': `<worksheet ${S}><sheetData>${row(1, 'ht="50" customHeight="1"')}${row(2, 'ht="15"')}${row(3, 'ht="30"')}</sheetData></worksheet>`,
+  });
+  assert.match(await xlsx.file('xl/styles.xml').async('string'), /<sz val="10"\/><name val="Kalimati"\/>/);
+  const sheet = await xlsx.file('xl/worksheets/sheet1.xml').async('string');
+  /* wrapped text in a row set by hand gets more room; other rows are refitted only when too low */
+  assert.match(sheet, /<row r="1" ht="59.25" customHeight="1">/);
+  assert.match(sheet, /<row r="2">/);
+  assert.match(sheet, /<row r="3" ht="30">/);
 });
 
 /** A page with `unicode` typed in as Preeti keystrokes. */
@@ -309,12 +383,13 @@ test('a large part converted in pieces gives the same XML as converted whole, ta
   const { run } = load({ Blob });
   const p = text => `<w:p><w:r><w:rPr><w:rFonts w:ascii="Preeti" w:hAnsi="Preeti"/></w:rPr><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
   const row = (...cells) => `<w:tr>\n <w:trPr/>${cells.map(c => `<w:tc><w:tcPr/>${c}</w:tc>`).join('\n ')}\n</w:tr>`;
-  const table = (...rows) => `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol/></w:tblGrid>${rows.join('<!-- > -->')}</w:tbl>`;
+  const table = (...rows) => `<w:tbl><w:tblPr><w:tblStyle w:val="Grid"/></w:tblPr><w:tblGrid><w:gridCol/></w:tblGrid>${rows.join('<!-- > -->')}</w:tbl>`;
   const control = `<w:sdt><w:sdtPr><w:alias w:val="a>b"/></w:sdtPr><w:sdtContent>${p('g]kfn')}${p('ljsf;')}</w:sdtContent></w:sdt>`;
   const body = p('g]kfn') + table(row(p('ljsf;'), table(row(p('g]kfn'))) + p('e|d0f')), row(control, '<w:p/>')) + '<w:p/>' + p('/fi6«');
   const xml = `<?xml version="1.0"?><w:document xmlns:w="${WNS}"><w:body>${body}</w:body></w:document>`;
   const zip = new JSZip();
   zip.file('word/document.xml', xml);
+  zip.file('word/styles.xml', `<w:styles xmlns:w="${WNS}"><w:style w:type="table" w:styleId="Grid"><w:rPr><w:sz w:val="40"/></w:rPr><w:tblStylePr w:type="firstRow"><w:rPr><w:b/></w:rPr></w:tblStylePr></w:style></w:styles>`);
   const docx = await zip.generateAsync({ type: 'nodebuffer' });
   const convert = async size => {
     run(`PART = ${size}`);
@@ -323,6 +398,7 @@ test('a large part converted in pieces gives the same XML as converted whole, ta
   };
   const whole = await convert(1e9);
   assert.match(whole, /भ्रमण/);
+  assert.match(whole, /<w:sz w:val="28"\/>/); /* the table style's 20 pt, fitted to Mangal */
   /* every way of cutting it: from one element per piece up to several paragraphs */
   for (let size = 1; size < xml.length; size += 23) assert.equal(await convert(size), whole, `piece size ${size}`);
   run('PART = 1');
