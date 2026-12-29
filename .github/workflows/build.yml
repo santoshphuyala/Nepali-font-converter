@@ -117,15 +117,18 @@ jobs:
 
   # A build of main replaces the files in distribution/
   distribution:
-    if: github.ref == 'refs/heads/main'
+    # Manual branch builds must not replace the downloads for main.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [android, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      # Build from the exact triggering commit. If main has moved, the push is
+      # rejected instead of replacing newer downloads with stale artifacts.
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@v8
         with:
           path: ${{ runner.temp }}/files
@@ -138,11 +141,12 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A distribution
           git diff --cached --quiet && exit 0
-          git commit -m "Update distribution/ with the build of ${GITHUB_SHA::7} [skip ci]"
-          git push
+          git commit -m "Update distribution/ with the build of ${GITHUB_SHA} [skip ci]"
+          git push origin HEAD:main
 
   release:
-    if: github.ref_type == 'tag'
+    # Never publish a partial release when either platform build failed.
+    if: github.ref_type == 'tag' && needs.android.result == 'success' && needs.windows.result == 'success'
     needs: [android, windows]
     runs-on: ubuntu-latest
     permissions:

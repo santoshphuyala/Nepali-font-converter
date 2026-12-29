@@ -17,7 +17,7 @@ An APK whose name ends in `-test` is signed with a temporary key: uninstall an o
 
 ## Development
 
-Needs Node.js 24.
+Needs Node.js 24; `.nvmrc` pins the version used by local version managers and CI.
 
 ```sh
 npm ci
@@ -34,7 +34,9 @@ npm run desktop:build    # build the Windows installer (on Windows)
 
 The [Build apps](https://github.com/santoshphuyala/Nepali-font-converter/actions/workflows/build.yml) workflow runs the
 tests on every push and pull request. Every merge into `main` also builds the APK and setup.exe and replaces the
-files in `distribution/`, with no approval step. To build another branch, press **Run workflow** on that page.
+files in `distribution/`, with no approval step. To build another branch without changing those downloads, press
+**Run workflow** on that page. The generic **Build & Sign** workflow is available for manual universal builds, but
+does not run on pushes or tags, so it cannot race the project build or publish a duplicate release.
 
 ## Signing the Android app (do this before sharing the APK)
 

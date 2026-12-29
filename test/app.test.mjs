@@ -11,14 +11,17 @@ const html = readFileSync('index.html', 'utf8');
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 
 /** Loads index.html; `globals` are set on the window before the page script runs. */
-function load(globals = {}) {
+function load(globals = {}, storage = {}) {
   const errors = [];
   const virtualConsole = new VirtualConsole().on('jsdomError', e => errors.push(e.message));
   const { window } = new JSDOM(html, {
     runScripts: 'dangerously',
     url: 'http://localhost/',
     virtualConsole,
-    beforeParse: w => Object.assign(w, { JSZip, TextDecoder, TextEncoder }, globals),
+    beforeParse: w => {
+      for (const [key, value] of Object.entries(storage)) w.localStorage.setItem(key, value);
+      Object.assign(w, { JSZip, TextDecoder, TextEncoder }, globals);
+    },
   });
   const $ = id => window.document.getElementById(id);
   return { window, errors, $, run: code => window.eval(code) };
@@ -431,6 +434,8 @@ test('Android app saves through the SaveAs plugin', async () => {
 });
 
 test('Windows app saves through the save_file command', async () => {
+  const rust = readFileSync('src-tauri/src/main.rs', 'utf8');
+  assert.match(rust, /#\[tauri::command\(async\)\]\s*fn save_file/, 'the blocking dialog must not run on the main thread');
   const calls = [];
   const invoke = async (...args) => (calls.push(args), true);
   const page = load({ __TAURI__: { core: { invoke } } });
@@ -548,4 +553,219 @@ test('a very long paste is handled like a file, and saved whole', async () => {
   assert.doesNotMatch($('st').textContent, /very long/);
   $('clr').onclick();
   assert.ok(!$('in').readOnly && !$('in').value);
+});
+
+test('malformed persisted values are recovered independently', () => {
+  const page = load({}, {
+    npfix: '{"leg>uni|saved":"fixed"}',
+    nprules: 'null',
+    npok: '["accepted"]',
+  });
+  assert.equal(page.run("fx['leg>uni|saved']"), 'fixed');
+  assert.equal(page.run('Object.keys(fx).length'), 1);
+  assert.equal(page.run('rules.length'), 0);
+  assert.deepEqual([...page.run('okw')], ['accepted']);
+  assert.match(page.$('fxmsg').textContent, /invalid/);
+
+  const broken = load({}, { npfix: 'null', nprules: '{not json', npok: '[1]' });
+  assert.equal(broken.run('Object.keys(fx).length'), 0);
+  assert.equal(broken.run('rules.length'), 0);
+  assert.equal(broken.run('okw.size'), 0);
+  assert.deepEqual(broken.errors, []);
+});
+
+test('a failed persisted-state write is reported and partial writes are rolled back', () => {
+  const page = load();
+  const storage = page.window.localStorage;
+  const prototype = page.window.Storage.prototype;
+  const original = prototype.setItem;
+  const before = storage.getItem('npfix');
+  prototype.setItem = function (key, value) {
+    if (key === 'nprules') throw new Error('storage full');
+    original.call(this, key, value);
+  };
+  page.run("fx = { 'leg>uni|new': 'value' }; rules = []; okw = new Set();");
+  assert.equal(page.run('saveFx()'), false);
+  assert.equal(storage.getItem('npfix'), before);
+  assert.match(page.$('fxmsg').textContent, /Could not save fixes/);
+  page.run("msg('Rule saved')");
+  assert.doesNotMatch(page.$('fxmsg').textContent, /Rule saved/);
+  prototype.setItem = original;
+  assert.equal(page.run('saveFx()'), true);
+  assert.equal(page.$('fxmsg').textContent, '');
+});
+
+test('report CSV and copied TSV neutralize spreadsheet formulas', () => {
+  const page = load();
+  page.run(`lastReport = { f: 'pre', t: 'uni', name: 'test', total: 1, rows: [{
+    w: '=1+1', o: '  @cmd', n: 1, kept: false,
+    an: [{ k: 'err', m: '\\t=2+2' }], sp: null,
+  }] };`);
+  const csv = page.run('reportCsv()');
+  assert.match(csv, /'=1\+1/);
+  assert.match(csv, /'  \@cmd/);
+  assert.ok(csv.includes("'\t=2+2"));
+  assert.equal(page.run("spreadsheetCell(String.fromCharCode(9) + '=1+1')"), "'" + String.fromCharCode(9) + "=1+1");
+  assert.equal(page.run("csvCell('plain,text')"), '"plain,text"');
+});
+
+test('font detection preserves the chosen target and explains a same-font result', () => {
+  const page = load();
+  page.$('from').value = 'pre';
+  page.$('to').value = 'uni';
+  const message = page.run("applyDetect({ key: 'uni', pct: 100, second: null, generic: true })");
+  assert.deepEqual([page.$('from').value, page.$('to').value], ['uni', 'uni']);
+  assert.match(message, /From set to Unicode/);
+  assert.match(message, /From and To are the same/);
+});
+
+test('a shared Excel string is converted separately for each cell formatting context', async () => {
+  const { run } = load({ Blob });
+  const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const xlsx = await converted(run, 'xlsx', {
+    'xl/styles.xml': `<styleSheet ${S}><fonts><font><name val="Arial"/></font><font><name val="Preeti"/></font></fonts><cellXfs><xf fontId="0"/><xf fontId="1"/></cellXfs></styleSheet>`,
+    'xl/sharedStrings.xml': `<sst ${S}><si><t>g]kfn</t></si></sst>`,
+    'xl/worksheets/sheet1.xml': `<worksheet ${S}><sheetData><row r="1"><c r="A1" s="0" t="s"><v>0</v></c><c r="B1" s="1" t="s"><v>0</v></c></row></sheetData></worksheet>`,
+  });
+  const sheet = await xlsx.file('xl/worksheets/sheet1.xml').async('string');
+  const strings = await xlsx.file('xl/sharedStrings.xml').async('string');
+  assert.match(sheet, /<c r="A1" s="0" t="s"><v>0<\/v>/);
+  assert.match(sheet, /<c r="B1" s="\d+" t="s"><v>1<\/v>/);
+  assert.match(strings, /<si><t>g]kfn<\/t><\/si>/);
+  assert.match(strings, /<si><t[^>]*>नेपाल<\/t><\/si>/);
+});
+
+test('the Excel preview includes rows beyond the old 400-row cutoff', async () => {
+  const page = load({ Blob });
+  const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const rows = Array.from({ length: 405 }, (_, i) => `<row r="${i + 1}"><c t="inlineStr"><is><t>${i === 404 ? 'ljsf;' : 'g]kfn'}</t></is></c></row>`).join('');
+  const book = new JSZip();
+  book.file('xl/worksheets/sheet1.xml', `<worksheet ${S}><sheetData>${rows}</sheetData></worksheet>`);
+  await page.run('openFile')({ name: 'rows.xlsx', arrayBuffer: async () => book.generateAsync({ type: 'nodebuffer' }) });
+  await fileRead(page);
+  assert.equal(page.$('out').value.split('\n').length, 405);
+  assert.match(page.$('out').value, /विकास$/);
+});
+
+test('multiword rules preserve every formatting run instead of collapsing the paragraph', () => {
+  const page = load();
+  page.run("rules = [{ d: 'leg>uni', s: 'src', f: 'g]kfn ljsf;', r: 'ljsf;' }]");
+  const parts = page.run("convParts(['g]k', 'fn ljsf;'], 'pre', 'uni')");
+  assert.deepEqual([...parts], ['वि', 'कास']);
+  assert.equal(parts.join(''), 'विकास');
+  assert.ok(parts.every(Boolean));
+
+  page.run("rules = [{ d: 'leg>uni', s: 'out', f: 'नेपाल विकास', r: 'अ आ इ ई उ' }]");
+  const replaced = page.run("convParts(['g]kfn ', 'ljsf;'], 'pre', 'uni')");
+  assert.equal(replaced.join(''), 'अ आ इ ई उ');
+  assert.ok(replaced.every(Boolean));
+
+  page.run("rules = [{ d: 'leg>uni', s: 'out', f: 'नेपाल', r: 'X' }]");
+  const shrunk = page.run("convParts(['g]k', 'fn'], 'pre', 'uni')");
+  assert.equal(shrunk.length, 2, 'both run elements are retained');
+  assert.equal(shrunk.join(''), 'X');
+});
+
+test('a shrinking cross-run rule keeps both Word run elements and whole-text output', async () => {
+  const page = load({ Blob });
+  page.run("rules = [{ d: 'leg>uni', s: 'out', f: 'नेपाल', r: 'X' }]");
+  const docx = await converted(page.run, 'docx', {
+    'word/document.xml': `<w:document xmlns:w="${WNS}"><w:body><w:p><w:r><w:rPr><w:rFonts w:ascii="Preeti" w:hAnsi="Preeti"/></w:rPr><w:t>g]k</w:t></w:r><w:r><w:rPr><w:rFonts w:ascii="Preeti" w:hAnsi="Preeti"/></w:rPr><w:t>fn</w:t></w:r></w:p></w:body></w:document>`,
+  });
+  const xml = await docx.file('word/document.xml').async('string');
+  assert.equal((xml.match(/<w:r>/g) || []).length, 2);
+  assert.match(xml, /X/);
+  assert.doesNotMatch(xml, /g]kfn/);
+});
+
+test('DrawingML resolves ea and theme faces without rewriting other runs', async () => {
+  const { run } = load({ Blob });
+  const A = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
+  const deck = new JSZip();
+  deck.file('ppt/theme/theme1.xml', `<a:theme ${A}><a:themeElements><a:fontScheme name="t"><a:majorFont><a:latin typeface="Calibri"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface="Preeti"/><a:cs typeface="Arial"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>`);
+  deck.file('ppt/slides/slide1.xml', `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" ${A}><p:txBody><a:p><a:r><a:rPr><a:latin typeface="+mn-lt"/><a:ea typeface="Preeti"/></a:rPr><a:t>g]kfn</a:t></a:r><a:r><a:rPr><a:cs typeface="Arial"/></a:rPr><a:t>ljsf;</a:t></a:r></a:p></p:txBody></p:sld>`);
+  const pptx = await converted(run, 'pptx', {
+    'ppt/theme/theme1.xml': await deck.file('ppt/theme/theme1.xml').async('string'),
+    'ppt/slides/slide1.xml': await deck.file('ppt/slides/slide1.xml').async('string'),
+  });
+  const slide = await pptx.file('ppt/slides/slide1.xml').async('string');
+  assert.match(slide, /नेपाल/);
+  assert.match(slide, /ljsf;/);
+  assert.match(slide, /typeface="Arial"/);
+  assert.match(slide, /typeface="Mangal"/);
+
+  const partialTheme = new JSZip();
+  partialTheme.file('ppt/theme/theme1.xml', `<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:themeElements><a:fontScheme><a:majorFont><a:latin typeface="Calibri"/></a:majorFont><a:minorFont><a:ea typeface="Preeti"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>`);
+  const faces = await run('themeFonts')(partialTheme);
+  assert.equal(faces.majEa, '', 'a missing major ea face must not borrow the minor face');
+});
+
+test('mixed-font chart caches convert only their own series', async () => {
+  const { run } = load({ Blob });
+  const A = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
+  const C = 'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"';
+  const series = (font, text) => `<c:ser><c:tx><c:strRef><c:strCache><c:pt idx="0"><c:v>${text}</c:v></c:pt></c:strCache></c:strRef></c:tx><c:txPr><a:p><a:r><a:rPr><a:latin typeface="${font}"/></a:rPr><a:t>${text}</a:t></a:r></a:p></c:txPr></c:ser>`;
+  const pptx = await converted(run, 'pptx', {
+    'ppt/charts/chart1.xml': `<c:chartSpace ${C} ${A}><c:chart><c:plotArea><c:barChart>${series('Preeti', 'g]kfn')}${series('Arial', 'ljsf;')}</c:barChart></c:plotArea></c:chart></c:chartSpace>`,
+  });
+  const chart = await pptx.file('ppt/charts/chart1.xml').async('string');
+  assert.match(chart, /<c:v>नेपाल<\/c:v>/);
+  assert.match(chart, /<c:v>ljsf;<\/c:v>/);
+  assert.match(chart, /<a:latin typeface="Arial"\/>/);
+  const ariaSeries = chart.slice(chart.lastIndexOf('<c:ser>'));
+  assert.doesNotMatch(ariaSeries, /Mangal/);
+});
+
+test('cancellation during ZIP compression waits for the compressor and returns no partial file', async () => {
+  const page = load({ Blob });
+  let finish;
+  page.window.testZip = { generateAsync: () => new Promise(resolve => { finish = resolve; }) };
+  const job = page.run("runJob('Compress', () => zipped(testZip, 'application/zip'))");
+  await new Promise(resolve => setTimeout(resolve, 450));
+  let settled = false;
+  job.catch(() => { settled = true; });
+  page.run('current.cancel()');
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(settled, false, 'compression must not be abandoned with a partial result');
+  finish(new Blob(['complete zip']));
+  await assert.rejects(job, error => error === page.run('CANCELLED'));
+});
+
+test('Office input and expanded-size guards reject oversized files before reading parts', async () => {
+  const page = load();
+  const tooLarge = { byteLength: page.run('MAX_OFFICE_INPUT') + 1 };
+  await assert.rejects(page.run('loadOfficeZip')(tooLarge), error => error.code === 'too-large');
+
+  const zip = { files: {
+    'word/document.xml': { _data: { uncompressedSize: page.run('MAX_OFFICE_PART') + 1 } },
+  } };
+  page.window.JSZip = { loadAsync: async () => zip };
+  await assert.rejects(page.run('loadOfficeZip')({ byteLength: 1 }), error => error.code === 'too-large');
+
+  zip.files = {
+    'word/document.xml': { _data: { uncompressedSize: page.run('MAX_OFFICE_EXPANDED') - 10 } },
+    'word/styles.xml': { _data: { uncompressedSize: 20 } },
+  };
+  await assert.rejects(page.run('loadOfficeZip')({ byteLength: 1 }), error => error.code === 'too-large');
+
+  zip.files = { 'word/document.xml': { _data: { uncompressedSize: 100 } } };
+  assert.equal(await page.run('loadOfficeZip')({ byteLength: 1 }), zip);
+});
+
+test('Excel table names follow the header cell when a shared string has multiple contexts', async () => {
+  const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const make = async headerStyle => {
+    const page = load({ Blob });
+    const row = (r, style) => `<row r="${r}"><c r="A${r}" s="${style}" t="s"><v>0</v></c></row>`;
+    const xlsx = await converted(page.run, 'xlsx', {
+      'xl/styles.xml': `<styleSheet ${S}><fonts><font><name val="Arial"/></font><font><name val="Preeti"/></font></fonts><cellXfs><xf fontId="0"/><xf fontId="1"/></cellXfs></styleSheet>`,
+      'xl/sharedStrings.xml': `<sst ${S}><si><t>g]kfn</t></si></sst>`,
+      'xl/worksheets/sheet1.xml': `<worksheet ${S}><sheetData>${row(1, headerStyle)}${row(2, headerStyle === 0 ? 1 : 0)}</sheetData></worksheet>`,
+      'xl/worksheets/_rels/sheet1.xml.rels': '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>',
+      'xl/tables/table1.xml': `<table ${S} ref="A1:A2" headerRowCount="1"><tableColumns count="1"><tableColumn id="1" name="g]kfn"/></tableColumns></table>`,
+    });
+    return xlsx.file('xl/tables/table1.xml').async('string');
+  };
+  assert.match(await make(0), /<tableColumn[^>]*name="g]kfn"/);
+  assert.match(await make(1), /<tableColumn[^>]*name="नेपाल"/);
 });

@@ -7,8 +7,10 @@ use tauri_plugin_dialog::DialogExt;
 
 /// Asks where to save, then writes the file. Returns false if the user cancels.
 /// The request body is the file content; the suggested name is in the `file-name` header.
-#[tauri::command]
-async fn save_file(window: tauri::WebviewWindow, request: Request<'_>) -> Result<bool, String> {
+/* Raw requests are borrowed from the IPC message. Tauri's async wrapper owns that message while
+   extracting them; the async attribute keeps the blocking dialog off the main thread. */
+#[tauri::command(async)]
+fn save_file(window: tauri::WebviewWindow, request: Request<'_>) -> Result<bool, String> {
     let InvokeBody::Raw(contents) = request.body() else {
         return Err("expected the file content as bytes".into());
     };

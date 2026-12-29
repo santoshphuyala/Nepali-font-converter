@@ -477,10 +477,28 @@ function u2p(s,t='pre'){
 /* pipeline + fixes */
 const NL=k=>LEG.includes(k)?'leg':k;
 const fk=(f,t,w)=>NL(f)+'>'+NL(t)+'|'+w;
-let fx={},rules=[],okw=new Set(),fxVer=0,undo=null;
-try{fx=JSON.parse(localStorage.getItem('npfix')||'{}');rules=JSON.parse(localStorage.getItem('nprules')||'[]');okw=new Set(JSON.parse(localStorage.getItem('npok')||'[]'))}catch(e){}
-for(const k of Object.keys(fx)){const n=k.replace(/^(pre|kan|him|sag|kch)>/,'leg>').replace(/^(\w+)>(pre|kan|him|sag|kch)\|/,'$1>leg|');if(n!==k){fx[n]=fx[k];delete fx[k]}}
-const saveFx=()=>{fxVer++;undo=null;const u=document.querySelector('#wmsg button');if(u)u.remove();try{localStorage.setItem('npfix',JSON.stringify(fx));localStorage.setItem('nprules',JSON.stringify(rules));localStorage.setItem('npok',JSON.stringify([...okw]))}catch(e){}};
+let fx={},rules=[],okw=new Set(),fxVer=0,undo=null,persistenceError='';
+const objectValue=v=>v&&typeof v==='object'&&!Array.isArray(v);
+function storedValue(key,fallback,valid){
+ try{const raw=localStorage.getItem(key);if(raw===null)return fallback;const value=JSON.parse(raw);if(valid(value))return value;persistenceError='Some saved fixes were invalid and were ignored.';return fallback}catch(e){persistenceError='Some saved fixes could not be read; invalid data was ignored.';return fallback}
+}
+fx=storedValue('npfix',{},v=>objectValue(v)&&Object.values(v).every(x=>typeof x==='string'));
+rules=storedValue('nprules',[],v=>Array.isArray(v)&&v.every(r=>objectValue(r)&&['d','s','f','r'].every(k=>typeof r[k]==='string')&&!!r.f));
+okw=new Set(storedValue('npok',[],v=>Array.isArray(v)&&v.every(x=>typeof x==='string')));
+for(const k of Object.keys(fx)){const n=k.replace(/^(pre|kan|him|hmb|sag|kch)>/,'leg>').replace(/^(\w+)>(pre|kan|him|hmb|sag|kch)\|/,'$1>leg|');if(n!==k){fx[n]=fx[k];delete fx[k]}}
+const saveFx=()=>{
+ const previousError=persistenceError;persistenceError='';fxVer++;undo=null;const u=document.querySelector('#wmsg button');if(u)u.remove();
+ let values,previous=[];
+ try{values=[['npfix',JSON.stringify(fx)],['nprules',JSON.stringify(rules)],['npok',JSON.stringify([...okw])]];for(const [k] of values)previous.push([k,localStorage.getItem(k)])}
+ catch(e){persistenceError='Could not save fixes on this device. Export them to keep a copy.';$('fxmsg').textContent=persistenceError;return false}
+ try{for(const [k,v] of values)localStorage.setItem(k,v);if(previousError&&$('fxmsg').textContent===previousError)$('fxmsg').textContent='';return true}
+ catch(e){
+  /* localStorage has no transaction: restore keys already written before reporting the failure. */
+  try{for(const [k,v] of previous)v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){/* the original error is more useful */}
+  persistenceError='Could not save fixes on this device. Export them to keep a copy.';$('fxmsg').textContent=persistenceError;return false;
+ }
+};
+if(persistenceError)$('fxmsg').textContent=persistenceError;
 const snapshot=()=>({fx:{...fx},rules:rules.map(r=>({...r})),okw:new Set(okw)});
 const isNum=w=>/^[\(\[]?[0-9]+(?:[.,\/:\-\u2013][0-9]+)*[%\)\]]?[.,;:]?$/.test(w);
 const toDev=w=>w.replace(/[0-9]/g,d=>'\u0966\u0967\u0968\u0969\u096a\u096b\u096c\u096d\u096e\u096f'[d]);
@@ -598,7 +616,7 @@ function showJob(){
  if($('jobname').textContent!==current.label)$('jobname').textContent=current.label;
  $('jobpct').textContent=wait?'compressing…':pct+'%';
  if(wait)$('jobbar').removeAttribute('value');else $('jobbar').value=pct;
- $('jobstop').hidden=current.fixed;
+ $('jobstop').hidden=current.fixed;$('jobstop').title=wait?'Cancel takes effect after compression finishes.':'Cancel the current job';
 }
 /* Runs fn when its turn comes; returns its promise, with .cancel(). fixed: no Cancel button */
 function runJob(label,fn,background,fixed){
@@ -637,7 +655,7 @@ async function bySize(items,size,fn){
  for(const x of items){const a=at/total;at+=size(x);await share(a,at/total,()=>fn(x))}
 }
 /* Conversions that record every word (word list, report, save); screen updates are not recorded */
-async function recording(fn){REC=new Map();try{return{res:await fn(),rec:REC}}finally{REC=null;REC_N=1}}
+async function recording(fn){REC=new Map();REC.truncated=false;REC.omitted=0;try{return{res:await fn(),rec:REC}}finally{REC=null;REC_N=1}}
 const quiet=fn=>{const r=REC;REC=null;try{return fn()}finally{REC=r}};
 
 /* ---------- An opened Office file's text, piece by piece ----------
@@ -808,7 +826,7 @@ function flagsOf(w,o,f,t){
 }
 /* every word of the open file, read once per From/To in the background; the boxes may hold only part of it */
 const scanKey=(f,t)=>f+'>'+t+'|'+JSON.stringify(rules.filter(r=>r.s==='src'));
-const countsOf=rec=>new Map([...rec].map(([w,e])=>[w,e.n]));
+const countsOf=rec=>{const m=new Map([...rec].map(([w,e])=>[w,e.n]));m.truncated=!!rec.truncated;m.omitted=rec.omitted||0;return m};
 function readFile(){
  const f=fromS.value,t=toS.value,key=scanKey(f,t);
  if(!scan||scan.buf!==docBuf||scan.key!==key){
@@ -816,7 +834,7 @@ function readFile(){
   const mine=scan={buf:docBuf,key,words:null,failed:false,stopped:false},ext=extOf(docName);
   mine.job=runJob('Listing the words of '+docName+'…',async()=>{
    const {rec}=await share(0,.85,()=>recording(()=>convertFile(mine.buf,ext,f,t,true)));
-   const words=countsOf(rec);
+   const words=countsOf(rec);mine.truncated=words.truncated;mine.omitted=words.omitted;
    await share(.85,1,()=>analyseSlices(words));
    mine.words=words;
   },true);
@@ -833,7 +851,7 @@ const resume=()=>{if(docBuf&&!scan)renderWords()};
 async function keepWords(buf,f,t,rec){
  if(buf!==docBuf||(scan&&scan.buf===buf&&scan.words))return;
  const words=countsOf(rec);await analyseSlices(words);
- scan={buf,key:scanKey(f,t),words,failed:false,stopped:false};renderWords();
+ scan={buf,key:scanKey(f,t),words,failed:false,stopped:false,truncated:words.truncated,omitted:words.omitted};renderWords();
 }
 let typed={};
 function textWords(){
@@ -1007,6 +1025,7 @@ function renderWords(){
  info=analyseWords(currentWords());
  const G=groupsOf(info);flagBar(G);foundWords();
  if(file&&file.failed)box.append(el('p','st','Could not read the whole file, so only the words shown in the boxes are listed.'));
+ if(file&&file.truncated)box.append(el('p','st','The word list is incomplete: only the first 60,000 unique words were recorded'+(file.omitted?' ('+num(file.omitted)+' occurrence(s) omitted)':'')+'.'));
  if(file&&file.stopped){
   const p=el('p','st','Reading was cancelled, so only the words shown in the boxes are listed. ');
   p.append(btn('Read all words','Read the whole file',()=>{scan=null;renderWords()},'mini'));box.append(p);
@@ -1316,13 +1335,13 @@ function convDocx(d,f,t,o,dry){
  return changed;
 }
 async function procDocx(z,f,t,dry){
- const o={font:outFont(t),size:outSize(),fit:layoutFit(f,t),styles:await parseStyleFonts(z)},parts=[];
- for(const n of Object.keys(z.files).filter(n=>/^word\/(document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$/.test(n)))
-  parts.push({n,s:await z.file(n).async('string')});
- await bySize(parts,x=>x.s.length,async x=>{
-  const kind=x.n.slice(5).replace(/\d*\.xml$/,'');
-  const s=await eachPart(x.s,{document:'body',header:'hdr',footer:'ftr'}[kind]||kind,d=>convDocx(d,f,t,o,dry));
-  if(s!==x.s)z.file(x.n,s);
+ const o={font:outFont(t),size:outSize(),fit:layoutFit(f,t),styles:await parseStyleFonts(z)};
+ const names=Object.keys(z.files).filter(n=>/^word\/(document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$/.test(n));
+ /* Read one XML part at a time. Keeping every part in an array multiplies memory use on large files. */
+ await bySize(names,()=>1,async n=>{
+  const source=await z.file(n).async('string'),kind=n.slice(5).replace(/\d*\.xml$/,'');
+  const s=await eachPart(source,{document:'body',header:'hdr',footer:'ftr'}[kind]||kind,d=>convDocx(d,f,t,o,dry));
+  if(s!==source)z.file(n,s);
  });
  return null;
 }
@@ -1334,7 +1353,7 @@ async function buildDocx(text,font,size){
  z.file('word/document.xml',H+'<w:document xmlns:w="'+W+'"><w:body>'+ps+'</w:body></w:document>');
  return zipped(z,MIME.docx);
 }
-function loadJSZip(){return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jszip@3.10.2/dist/jszip.min.js';s.onload=res;s.onerror=()=>rej(new Error('Could not load the zip library'));document.head.appendChild(s)})}
+function loadJSZip(){return new Promise((res,rej)=>{if(typeof JSZip!=='undefined'){res();return}const s=document.createElement('script');s.src='vendor/jszip.min.js';s.onload=res;s.onerror=()=>rej(new Error('The bundled zip library could not be loaded'));document.head.appendChild(s)})}
 async function saveFile(filename,data,mimeType){
  const dls=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
  if(dls){await dls.save({filename,data});return}
@@ -1374,7 +1393,7 @@ async function splitXml(s,name){
  /* a table's style stands at its start: a later piece of it gets that on the reopened <w:tbl> */
  const reopen=e=>e.style===undefined&&!e.rows?e.tag:e.tag.slice(0,-1)+(e.style?' npstyle="'+e.style+'"':'')+(e.look?' nplook="'+e.look+'"':'')+(e.rows?' nprows="1"':'')+'>';
  const table=()=>{for(let i=inner.length-1;i>=0;i--)if(local(inner[i].q)==='tbl')return inner[i]};
- const cut=to=>{parts.push({text:s.slice(from,to),before:first,after:inner.map(e=>'</'+e.q+'>').reverse()});from=to;first=inner.map(reopen)};
+ const cut=to=>{const start=from;parts.push({start,end:to,before:first,after:inner.map(e=>'</'+e.q+'>').reverse(),get text(){return s.slice(start,to)}});from=to;first=inner.map(reopen)};
  while((m=tags.exec(s))){
   if(!(++n%2e4))await progress(); /* scanning a very large part takes a while too */
   const tag=m[0],close=tag[1]==='/',empty=tag[tag.length-2]==='/';
@@ -1401,7 +1420,7 @@ async function splitXml(s,name){
   if(!empty)inner.push({tag,q});
   ended=empty;
  }
- return{head:'',parts:[{text:s,before:[],after:[]}],end:'',tail:''}; /* no such container: handle it whole */
+ return{head:'',parts:[{start:0,end:s.length,before:[],after:[],get text(){return s}}],end:'',tail:''}; /* no such container: handle it whole */
 }
 /* the converted text of a piece: the container's contents without the added enclosing tags */
 function innerXml(x,name,p){
@@ -1416,22 +1435,30 @@ const STOP=Symbol();
 /* fn(doc) handles one piece; pieces for which it returns true are written back.
    Returns the new text, or s itself if nothing changed. */
 async function eachPart(s,name,fn){
- const {head,parts,end,tail}=await splitXml(s,name),out=parts.map(p=>p.text);let changed=false;
+ const {head,parts,end,tail}=await splitXml(s,name),out=new Array(parts.length);let changed=false,stopped=false;
  for(let i=0;i<parts.length;i++){
-  const p=parts[i],d=xparse(head+p.before.join('')+p.text+p.after.join('')+end),r=fn(d);
-  if(r===STOP)break;
+  const p=parts[i],original=p.text,d=xparse(head+p.before.join('')+original+p.after.join('')+end),r=fn(d);
+  if(r===STOP){stopped=true;break}
   if(r){const x=xser(d);out[i]=head?innerXml(x,name,p):x;changed=true}
   await progress((i+1)/parts.length);
  }
- return changed?head+out.join('')+tail:s;
+ /* A caller that asks to stop early must not save a half-converted XML part. */
+ if(stopped)return s;
+ if(!changed)return s;
+ /* Keep unchanged pieces as boundaries into the original string, not a second copy of every part. */
+ const output=[];for(let i=0;i<parts.length;i++)output.push(out[i]===undefined?parts[i].text:out[i]);
+ return head+output.join('')+tail;
 }
-/* The compressor says nothing while it works on a large part, so the bar just keeps moving.
-   Cancel does not wait for it to finish. */
-function zipped(z,type){
- const job=current,made=z.generateAsync({type:'blob',mimeType:type,compression:'DEFLATE'});
- if(!job)return made;
+/* JSZip cannot interrupt a compression worker. Keep the job alive until it finishes, then honor
+   a cancellation requested meanwhile; never return a partial file or leave compression running. */
+async function zipped(z,type){
+ const job=current,options={type:'blob',mimeType:type,compression:'DEFLATE',streamFiles:true};
+ if(!job)return z.generateAsync(options);
+ if(job.cancelled)throw CANCELLED;
  job.packing=true;showJob();
- return Promise.race([made,job.stopped]).finally(()=>{job.packing=false;if(current===job)showJob()});
+ try{
+  const blob=await z.generateAsync(options);if(job.cancelled)throw CANCELLED;return blob;
+ }finally{job.packing=false;if(current===job)showJob()}
 }
 
 /* where in o, the conversion of the word w, the text typed before position d of w ends */
@@ -1455,20 +1482,63 @@ function splitWord(w,o,d,f,t){
 }
 /* The conversion of texts joined together, cut back into one piece per text, so that every run keeps its own
    formatting, link, comment or tracked change */
+/* Convert with run boundaries attached to the characters. This is used only when a saved
+   source/output rule changes the result of converting the runs as one paragraph. A replacement
+   inherits the runs of the text it replaces, proportionally when its length changes. */
+function labelledParts(texts,f,t){
+ let chars=[];texts.forEach((text,i)=>{for(let j=0;j<text.length;j++)chars.push({c:text[j],run:i})});
+ const append=(to,from)=>{for(const x of from)to.push(x)};
+ const replace=(chars,from,to)=>{
+  if(!from)return chars;
+  const source=chars.map(x=>x.c).join(''),out=[];let at=0,fromAt=0;
+  while((fromAt=source.indexOf(from,at))>=0){
+   append(out,chars.slice(at,fromAt));
+   const old=chars.slice(fromAt,fromAt+from.length);
+   for(let i=0;i<to.length;i++){
+    /* Keep the replacement in the formatting context that supplied most of its text. */
+    const oldAt=Math.min(old.length-1,Math.floor(i*old.length/to.length));
+    out.push({c:to[i],run:old[oldAt].run});
+   }
+   at=fromAt+from.length;
+  }
+  append(out,chars.slice(at));return out;
+ };
+ const d=NL(f)+'>'+NL(t);
+ for(const r of rules)if(r.d===d&&r.s==='src'&&r.f)chars=replace(chars,r.f,r.r);
+ const source=chars.map(x=>x.c).join(''),words=source.split(/(\s+)/),converted=[];let at=0;
+ words.forEach((w,i)=>{
+  const old=chars.slice(at,at+w.length);at+=w.length;
+  if(i%2||!w){append(converted,old);return}
+  const out=convTok(w,f,t);
+  for(let j=0;j<out.length;j++)converted.push({c:out[j],run:old[Math.min(old.length-1,Math.floor(j*old.length/out.length))].run});
+ });
+ let mapped=converted;
+ for(const r of rules)if(r.d===d&&r.s==='out'&&r.f)mapped=replace(mapped,r.f,r.r);
+ const parts=texts.map(()=>[]);for(const x of mapped)parts[x.run].push(x.c);
+ const result=parts.map(x=>x.join(''));
+ /* Keep the run array even when a replacement is shorter than the text it replaces. A run element
+    must not be removed merely because its text node is empty; joining these parts is the whole-text
+    conversion, which independent run conversion cannot guarantee for cross-run rules. */
+ return result;
+}
 function convParts(texts,f,t){
  const all=texts.join('');
  if(texts.length<2)return[conv(all,f,t)];
- const words=all.split(/(\s+)/),outs=words.map(w=>w&&conv(w,f,t)),out=outs.join('');
- /* a saved rule that spans words can only be applied to the whole text */
- if(rules.length){const whole=quiet(()=>conv(all,f,t));if(whole!==out)return texts.map((x,i)=>i?'':whole)}
- const cuts=[0];
+ const words=all.split(/(\s+)/),outs=words.map(w=>w&&conv(w,f,t)),out=outs.join(''),cuts=[0];
  for(let i=0,at=0,w=0,from=0,to=0;i<texts.length-1;i++){
   at+=texts[i].length;
   while(from+words[w].length<at){from+=words[w].length;to+=outs[w].length;w++}
   const d=at-from;
   cuts.push(Math.max(cuts[i],to+(d===words[w].length?outs[w].length:splitWord(words[w],outs[w],d,f,t))));
  }
- return texts.map((x,i)=>out.slice(cuts[i],i<texts.length-1?cuts[i+1]:out.length));
+ const result=texts.map((x,i)=>out.slice(cuts[i],i<texts.length-1?cuts[i+1]:out.length));
+ /* Source and output rules can span runs. Use the boundary-aware conversion when the ordinary
+    word mapping would put the whole paragraph in one run or lose a later run's text. */
+ if(rules.some(r=>r.s==='src'||r.s==='out')){
+  const whole=quiet(()=>conv(all,f,t)),mapped=quiet(()=>labelledParts(texts,f,t));
+  if(mapped.join('')===whole)return mapped;
+ }
+ return result;
 }
 /* Shared engine: converts the runs of one paragraph/string together, never across breaks,
    and gives each run its own part back */
@@ -1511,10 +1581,17 @@ function setFaces(rp,font){
 }
 async function themeFonts(z){
  const n=Object.keys(z.files).find(x=>/theme\/theme1\.xml$/.test(x));
- if(!n)return{maj:'',min:''};
- const s=await z.file(n).async('string');
- const g=k=>{const m=s.match(new RegExp('<a:'+k+'Font>\\s*<a:latin[^>]*typeface="([^"]*)"'));return m?m[1]:''};
- return{maj:g('major'),min:g('minor')};
+ if(!n)return{maj:'',min:'',majEa:'',minEa:'',majCs:'',minCs:''};
+ const d=xparse(await z.file(n).async('string'));
+ const face=(major,tag)=>{const font=d.getElementsByTagNameNS(A_NS,(major?'major':'minor')+'Font')[0],el=font&&kids(font,tag)[0];return el?el.getAttribute('typeface')||'':''};
+ return{maj:face(true,'latin'),min:face(false,'latin'),majEa:face(true,'ea'),minEa:face(false,'ea'),majCs:face(true,'cs'),minCs:face(false,'cs')};
+}
+function themeFace(theme,tf){
+ theme=theme||{};
+ const raw=tf||'',parts=raw.charAt(0)==='+'?raw.slice(1).split('-'):[];
+ if(parts.length!==2||!['mn','mj'].includes(parts[0])||!['lt','ea','cs'].includes(parts[1]))return raw.charAt(0)==='+'?'':raw;
+ const major=parts[0]==='mj',kind=parts[1],latin=major?theme.maj:theme.min;
+ return (kind==='lt'?latin:major?theme['maj'+kind[0].toUpperCase()+kind.slice(1)]:theme['min'+kind[0].toUpperCase()+kind.slice(1)])||latin||'';
 }
 /* a:pPr children must stay in schema order */
 const APPR_ORDER=['lnSpc','spcBef','spcAft','buClrTx','buClr','buSzTx','buSzPct','buSzPts','buFontTx','buFont','buNone','buAutoNum','buChar','buBlip','tabLst','defRPr','extLst'];
@@ -1538,14 +1615,21 @@ function keepSpacing(d,p,base,k){
   put('buSzPct',own).setAttribute('val',String(Math.min(4e5,Math.round(was/k))));
  }
 }
+/* Resolve all three DrawingML faces. Devanagari normally uses cs; legacy fonts are often
+   stored as latin even when their glyphs represent Nepali, so prefer a known Nepali face there. */
+function dmlFaceFont(theme,rp,text){
+ const faces=['latin','ea','cs'].map(tag=>{const e=rp&&kids(rp,tag)[0],raw=e&&e.getAttribute('typeface')||'';return raw?{tag,fn:themeFace(theme,raw)}:null}).filter(x=>x&&x.fn);
+ if(!faces.length)return'';
+ if(DEVN.test(text||'')){const cs=faces.find(x=>x.tag==='cs');if(cs)return cs.fn}
+ const legacy=faces.find(x=>PRE_F.test(x.fn))||faces[0];return legacy.fn;
+}
 /* the font of a DrawingML run: its own, else its list style's, else the default */
 function dmlFontOf(theme,defFont){
- const typeOf=rp=>{const l=rp?kids(rp,'latin')[0]:null;return l?(l.getAttribute('typeface')||''):''};
- const th=tf=>tf==='+mn-lt'?theme.min:tf==='+mj-lt'?theme.maj:tf.charAt(0)==='+'?'':tf;
  return tk=>{
-  let fn=typeOf(getChild(tk.r,'rPr'));if(fn)return th(fn);
+  const text=tk.t?tk.t.textContent:'';
+  let fn=dmlFaceFont(theme,getChild(tk.r,'rPr'),text);if(fn)return fn;
   const p=tk.r.parentNode,pp=getChild(p,'pPr'),lv=((pp&&+pp.getAttribute('lvl'))||0)+1,ls=getChild(p.parentNode,'lstStyle');
-  if(ls){const lp=getChild(ls,'lvl'+lv+'pPr')||getChild(ls,'lvl1pPr');fn=typeOf(getChild(lp,'defRPr'));if(fn)return th(fn)}
+  if(ls){const lp=getChild(ls,'lvl'+lv+'pPr')||getChild(ls,'lvl1pPr');fn=dmlFaceFont(theme,getChild(lp,'defRPr'),text);if(fn)return fn}
   return defFont||'';
  };
 }
@@ -1582,20 +1666,28 @@ function procDML(d,f,t,o){
  }
  return any;
 }
-function procChart(d,f,t,any,fit){
- const font=outFont(t);
- const legFont=LEG.includes(f)&&[...d.getElementsByTagNameNS(A_NS,'latin')].map(e=>e.getAttribute('typeface')||'').find(x=>PRE_F.test(x));
+function procChart(d,f,t,any,fit,theme,defFont){
  let did=any;
+ /* Chart caches are plain c:v values, not DrawingML runs. Resolve the formatting belonging to
+    each value's series/title instead of letting one legacy face convert or restyle the whole chart. */
+ const valueFont=v=>{
+  const scopes=[];let n=v.parentNode,series=null;
+  while(n&&n!==d){if(n.localName==='txPr')scopes.push(n);if(n.localName==='ser'){series=n;break}n=n.parentNode}
+  if(series){const tx=kids(series,'txPr')[0];if(tx)scopes.push(tx)}
+  for(const scope of scopes){
+   const props=[...scope.getElementsByTagNameNS(A_NS,'rPr'),...scope.getElementsByTagNameNS(A_NS,'defRPr')];
+   for(const rp of props){const fn=dmlFaceFont(theme||{},rp,v.textContent);if(fn)return fn}
+  }
+  return defFont||(theme&&theme.min)||'';
+ };
  for(const sc of d.getElementsByTagNameNS(C_NS,'strCache'))for(const v of sc.getElementsByTagNameNS(C_NS,'v')){
   const tx=v.textContent;if(!tx.trim())continue;
-  if(f==='uni'?!DEVN.test(tx):!legFont)continue;
+  const font=valueFont(v),convert=f==='uni'?DEVN.test(tx):PRE_F.test(font);
+  if(!convert)continue;
   v.textContent=conv(tx,f,t);did=true;
  }
- if(did){
-  const by=fit&&fit(legFont||'');
-  if(by)for(const tag of ['defRPr','rPr','endParaRPr'])for(const e of d.getElementsByTagNameNS(A_NS,tag))if(e.getAttribute('sz'))e.setAttribute('sz',String(scaled(e.getAttribute('sz')/100,by.k)*100));
-  for(const tag of ['latin','ea','cs'])for(const e of d.getElementsByTagNameNS(A_NS,tag))e.setAttribute('typeface',font);
- }
+ /* procDML has already changed the faces of actual a:r runs. Do not rewrite every latin/ea/cs
+    element (or every size) here: a chart can legitimately contain several different fonts. */
  return did;
 }
 
@@ -1671,8 +1763,9 @@ async function procPptx(z,f,t,dry){
   const strict=/\/(slideLayouts|slideMasters|notesMasters|handoutMasters)\//.test(n);
   /* slide text is fitted; notes and SmartArt only where they state a size */
   const chart=/\/charts\//.test(n),slide=/\/(slides|slideLayouts|slideMasters)\//.test(n);
-  let any=procDML(d,f,t,{theme,defFont,strict,size:chart?null:outSize(),fit:chart?null:fit,defaults:slide?await inherit(n):null});
-  if(chart)any=procChart(d,f,t,any,fit);
+  /* Resolve chart caches before procDML changes the legacy face name. */
+  let any=chart?procChart(d,f,t,false,fit,theme,defFont):false;
+  any=procDML(d,f,t,{theme,defFont,strict,size:chart?null:outSize(),fit:chart?null:fit,defaults:slide?await inherit(n):null})||any;
   if(any){if(!dry)z.file(n,xser(d));count++}
   await progress((i+1)/names.length);
  }
@@ -1718,8 +1811,7 @@ async function procXlsx(z,f,t,dry){
  const setSz=(el,name,was)=>{
   const by=fit(name),v=size||(by?scaled(szOf(el)||was,by.k):0);if(!v)return;
   let s=kids(el,'sz')[0];if(!s){s=el.ownerDocument.createElementNS(S_NS,'sz');el.appendChild(s)}s.setAttribute('val',v)};
- const sheets=[];
- for(const n of byNum(z,/^xl\/worksheets\/sheet\d+\.xml$/))sheets.push({n,s:await z.file(n).async('string')});
+ const sheets=byNum(z,/^xl\/worksheets\/sheet\d+\.xml$/);
  const sf=z.file('xl/styles.xml'),sd=sf?xparse(await sf.async('string')):null;
  const fontsEl=sd&&sd.getElementsByTagNameNS(S_NS,'fonts')[0],xfsEl=sd&&sd.getElementsByTagNameNS(S_NS,'cellXfs')[0];
  const fonts=fontsEl?kids(fontsEl,'font'):[],xfs=xfsEl?kids(xfsEl,'xf'):[];
@@ -1742,14 +1834,21 @@ async function procXlsx(z,f,t,dry){
   xfsEl.appendChild(nx);xfs.push(nx);xfsEl.setAttribute('count',xfs.length);
   sc.set(o,xfs.length-1);return xfs.length-1;
  };
- const cellFont=new Map(),cellSize=new Map(),uses=new Map();
- await share(0,.3,()=>bySize(sheets,x=>x.s.length,x=>eachPart(x.s,'sheetData',d=>{
-  for(const c of d.getElementsByTagNameNS(S_NS,'c')){
-   if(c.getAttribute('t')!=='s')continue;
-   const v=getChild(c,'v');if(!v)continue;
-   const i=+v.textContent;uses.set(i,(uses.get(i)||0)+1);if(!cellFont.has(i)){cellFont.set(i,fname(+c.getAttribute('s')||0));cellSize.set(i,fsize(+c.getAttribute('s')||0))}
-  }
- })));
+ const uses=new Map(),contexts=new Map();
+ const contextKey=(cf,cs)=>JSON.stringify([cf,cs]),variantKey=(i,key)=>JSON.stringify([i,key]);
+ await share(0,.3,()=>bySize(sheets,()=>1,async n=>{
+  const source=await z.file(n).async('string');
+  await eachPart(source,'sheetData',d=>{
+   for(const c of d.getElementsByTagNameNS(S_NS,'c')){
+    if(c.getAttribute('t')!=='s')continue;
+    const v=getChild(c,'v');if(!v)continue;
+    const i=+v.textContent,s0=+c.getAttribute('s')||0,cf=fname(s0),cs=fsize(s0),key=contextKey(cf,cs);
+    uses.set(i,(uses.get(i)||0)+1);
+    let list=contexts.get(i);if(!list)contexts.set(i,list=new Map());
+    const old=list.get(key);list.set(key,{font:cf,size:cs,count:(old?old.count:0)+1});
+   }
+  });
+ }));
  /* cf, cs: font and size of the cell, for rich text runs that have none of their own */
  const xo=(cf,strict,cs)=>{
   const fontOf=tk=>{const rp=tk.r&&getChild(tk.r,'rPr'),rf=rp&&kids(rp,'rFont')[0];return (rf&&rf.getAttribute('val'))||cf||''};
@@ -1760,31 +1859,90 @@ async function procXlsx(z,f,t,dry){
     rf.setAttribute('val',font);for(const g of ['scheme','family','charset'])kids(rp,g).forEach(e=>rp.removeChild(e))}};
  };
  const joined=toks=>toks.map(x=>x.t.textContent).join('');
- const strMap=new Map(),convIdx=new Set();
+ /* Read table metadata and worksheet relationships once. A table column name must come from
+    its own header cell: the same shared string can legitimately convert differently elsewhere. */
+ const tables=[],tableNames=new Set(),tableSheets=new Map(),headerCells=new Map();
+ const partPath=(base,target)=>{
+  const path=(target[0]==='/'?target.slice(1):base.replace(/[^\/]+$/,'')+target).split('/'),out=[];
+  for(const x of path)if(x==='..')out.pop();else if(x&&x!=='.')out.push(x);return out.join('/');
+ };
+ for(const n of Object.keys(z.files).filter(x=>/^xl\/worksheets\/_rels\/[^/]+\.rels$/.test(x))){
+  const rels=xparse(await z.file(n).async('string')),sheet=n.replace('/_rels/','/').replace(/\.rels$/,'');
+  for(const r of rels.getElementsByTagName('Relationship')){
+   if(!/\/table$/.test(r.getAttribute('Type')||''))continue;
+   const target=r.getAttribute('Target');if(target)tableSheets.set(partPath(sheet,target),sheet);
+  }
+ }
+ const colNumber=s=>{let n=0;for(const c of s.toUpperCase())n=n*26+c.charCodeAt(0)-64;return n};
+ const colName=n=>{let s='';while(n){n--;s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26)}return s};
+ for(const n of Object.keys(z.files).filter(x=>/^xl\/tables\/table\d+\.xml$/.test(x))){
+  const d=xparse(await z.file(n).async('string')),root=d.documentElement,columns=[...root.getElementsByTagNameNS(S_NS,'tableColumn')];
+  const ti=tables.push({n,d,columns})-1;
+  for(const c of columns)tableNames.add(c.getAttribute('name')||'');
+  const sheet=tableSheets.get(n),ref=(root.getAttribute('ref')||'').split('!').pop().trim();
+  const m=/^\$?([A-Za-z]+)\$?(\d+)(?::\$?[A-Za-z]+\$?\d+)?$/.exec(ref);
+  if(!sheet||!m||+(root.getAttribute('headerRowCount')||1)<1)continue;
+  let cells=headerCells.get(sheet);if(!cells)headerCells.set(sheet,cells=new Map());
+  const start=colNumber(m[1]),row=+m[2];
+  columns.forEach((_,j)=>{const ref=colName(start+j)+row,old=cells.get(ref)||[];old.push({table:ti,column:j});cells.set(ref,old)});
+ }
+ const strMap=new Map(),ambiguousStr=new Set(),variants=new Map(),variantResults=new Map(),headerResults=new Map();
+ const rememberString=(before,after)=>{
+  if(!tableNames.has(before)||ambiguousStr.has(before))return;
+  if(strMap.has(before)&&strMap.get(before)!==after){strMap.delete(before);ambiguousStr.add(before)}
+  else strMap.set(before,after);
+ };
  const sstF=z.file('xl/sharedStrings.xml');
  if(sstF){
-  const s=await sstF.async('string');let i=0;
-  const out=await share(.3,.6,()=>eachPart(s,'sst',d=>{
-   let changed=false;
-   for(const si of kids(d.documentElement,'si')){
-    const tk=sstTokens(si),before=joined(tk);
-    REC_N=uses.get(i)||1;
-    if(convGroups(tk,f,t,xo(cellFont.get(i),false,cellSize.get(i)))){convIdx.add(i);strMap.set(before,joined(tk));changed=true}
-    REC_N=1;i++;
+  const s=await sstF.async('string'),doc=xparse(s),root=doc.documentElement,sis=kids(root,'si');
+  let sharedChanged=false,nextIndex=sis.length;
+  await share(.3,.6,async()=>{
+   for(const [i,si] of sis.entries()){
+    const list=contexts.get(i),before=joined(sstTokens(si));
+    /* An unused string still gets the old whole-workbook conversion. A used string is cloned
+       for each cell font/size context, so Excel never has to choose one cell's formatting for another. */
+    const listOrDefault=list&&list.size?list:new Map([[contextKey('',11),{font:'',size:11,count:1}]]);
+    for(const [key,context] of listOrDefault){
+     const clone=si.cloneNode(true),tk=sstTokens(clone);
+     REC_N=context.count||1;
+     const changed=convGroups(tk,f,t,xo(context.font,false,context.size));
+     REC_N=1;
+     const after=joined(tk);variantResults.set(variantKey(i,key),after);rememberString(before,after);
+     if(changed){
+      sharedChanged=true;
+      if(!dry){root.insertBefore(clone,kids(root,'extLst')[0]||null);variants.set(variantKey(i,key),{index:nextIndex++,changed:true})}
+     }else variants.set(variantKey(i,key),{index:i,changed:false});
+    }
    }
-   return changed&&!dry;
-  }));
-  if(out!==s)z.file('xl/sharedStrings.xml',out);
+  });
+  if(sharedChanged&&!dry){
+   root.setAttribute('uniqueCount',String(kids(root,'si').length));
+   const count=[...uses.values()].reduce((a,n)=>a+n,0);if(count)root.setAttribute('count',String(count));
+   z.file('xl/sharedStrings.xml',xser(doc));
+  }
  }
  const grown=new Set();
- await share(.6,1,()=>bySize(sheets,x=>x.s.length,async sh=>{
-  const s=await eachPart(sh.s,'sheetData',d=>{
+ await share(.6,1,()=>bySize(sheets,()=>1,async n=>{
+  const source=await z.file(n).async('string');
+  const s=await eachPart(source,'sheetData',d=>{
    let ch=false;
    for(const c of d.getElementsByTagNameNS(S_NS,'c')){
-    const ty=c.getAttribute('t'),s0=+c.getAttribute('s')||0;let hit=false;
-    if(ty==='s'){const v=getChild(c,'v');hit=!!v&&convIdx.has(+v.textContent)}
-    else if(ty==='inlineStr'){const is=getChild(c,'is');
-     if(is){const tk=sstTokens(is),before=joined(tk);hit=convGroups(tk,f,t,xo(fname(s0),false,fsize(s0)));if(hit)strMap.set(before,joined(tk))}}
+    const ty=c.getAttribute('t'),s0=+c.getAttribute('s')||0,header=headerCells.get(n)?.get((c.getAttribute('r')||'').toUpperCase());let hit=false;
+    if(ty==='s'){
+     const v=getChild(c,'v');
+     if(v){
+      const i=+v.textContent,key=contextKey(fname(s0),fsize(s0)),variant=variants.get(variantKey(i,key));hit=!!variant&&variant.changed;
+      if(hit&&!dry)v.textContent=String(variant.index);
+      const after=variantResults.get(variantKey(i,key));
+      if(after!==undefined&&header)for(const h of header)headerResults.set(h.table+':'+h.column,after);
+     }
+    }else if(ty==='inlineStr'){const is=getChild(c,'is');
+     if(is){
+      const tk=sstTokens(is),before=joined(tk);hit=convGroups(tk,f,t,xo(fname(s0),false,fsize(s0)));
+      const after=joined(tk);rememberString(before,after);
+      if(header)for(const h of header)headerResults.set(h.table+':'+h.column,after);
+     }
+    }
     if(hit&&!dry){
      c.setAttribute('s',styleFor(s0));ch=true;
      /* Let Excel refit the row to a new size, or if a fitted line no longer fits it. A height set by hand
@@ -1799,7 +1957,7 @@ async function procXlsx(z,f,t,dry){
    }
    return ch;
   });
-  if(s!==sh.s){z.file(sh.n,s);count++}
+  if(s!==source){z.file(n,s);count++}
  }));
  if(sc.size)z.file('xl/styles.xml',xser(sd));
  /* Comments / notes */
@@ -1812,46 +1970,46 @@ async function procXlsx(z,f,t,dry){
  for(const n of Object.keys(z.files).filter(x=>/^xl\/(drawings\/drawing|charts\/chart)\d+\.xml$/.test(x))){
   const d=xparse(await z.file(n).async('string'));
   const chart=/\/charts\//.test(n);
-  let any=procDML(d,f,t,{theme,defFont:theme.min,strict:false,size:chart?null:size,fit:chart?null:fit,defaults:()=>({size:11,lnSpc:1e5})});
-  if(chart)any=procChart(d,f,t,any,fit);
+  let any=chart?procChart(d,f,t,false,fit,theme,theme.min):false;
+  any=procDML(d,f,t,{theme,defFont:theme.min,strict:false,size:chart?null:size,fit:chart?null:fit,defaults:()=>({size:11,lnSpc:1e5})})||any;
   if(any){z.file(n,xser(d));count++}
  }
  /* Excel tables: column names must always equal the header cell text, or Excel reports a corrupt file */
- for(const n of Object.keys(z.files).filter(x=>/^xl\/tables\/table\d+\.xml$/.test(x))){
-  const d=xparse(await z.file(n).async('string'));let any=false;
-  for(const c of d.getElementsByTagNameNS(S_NS,'tableColumn')){
-   const nm=c.getAttribute('name')||'';
-   if(strMap.has(nm)&&strMap.get(nm)!==nm){c.setAttribute('name',strMap.get(nm));any=true}
-  }
-  if(any)z.file(n,xser(d));
+ for(const [ti,{n,d,columns}] of tables.entries()){
+  let any=false;
+  columns.forEach((c,j)=>{
+   const nm=c.getAttribute('name')||'',after=headerResults.get(ti+':'+j);
+   /* The precise header result wins. The old map is only a fallback for files without relationships. */
+   const replacement=after!==undefined?after:strMap.has(nm)&&!ambiguousStr.has(nm)?strMap.get(nm):nm;
+   if(replacement!==nm){c.setAttribute('name',replacement);any=true}
+  });
+  if(any&&!dry)z.file(n,xser(d));
  }
  return count;
 }
 async function previewXlsx(z){
- const sst=[],sf=z.file('xl/sharedStrings.xml'),fname=await cellFonts(z),first=new Map();
+ const sst=[],sf=z.file('xl/sharedStrings.xml'),fname=await cellFonts(z);
  /* each run of a string, with its own font if it has one */
  const runs=si=>sstTokens(si).map(x=>{const rp=x.r&&getChild(x.r,'rPr'),rf=rp&&kids(rp,'rFont')[0];return{s:x.t.textContent,fn:(rf&&rf.getAttribute('val'))||''}});
  if(sf)await eachPart(await sf.async('string'),'sst',d=>{kids(d.documentElement,'si').forEach(si=>sst.push(runs(si)))});
- const out=[];let rows=0;
+ const out=[];
  for(const n of byNum(z,/^xl\/worksheets\/sheet\d+\.xml$/)){
   await eachPart(await z.file(n).async('string'),'sheetData',d=>{
    for(const r of d.getElementsByTagNameNS(S_NS,'row')){
-    if(rows>=400)return STOP;
     const cells=[];
     for(const c of kids(r,'c')){
      const ty=c.getAttribute('t');let a=null,font=fname(+c.getAttribute('s')||0);
      if(ty==='s'){
       const v=getChild(c,'v');if(!v)continue;
-      /* a shared string is converted once, by the font of the first cell that shows it */
-      if(!first.has(+v.textContent))first.set(+v.textContent,font);
-      a=sst[+v.textContent];font=first.get(+v.textContent);
+      /* Use this cell's font for the preview; saved conversion handles shared strings per context. */
+      a=sst[+v.textContent];
      }else if(ty==='inlineStr'){const is=getChild(c,'is');a=is&&runs(is)}
      if(a&&textOf(a))cells.push(a.map(x=>({s:x.s,fn:x.fn||font})));
     }
-    if(cells.length){out.push(joinPieces(cells,'\t'));rows++}
+    if(cells.length)out.push(joinPieces(cells,'\t'));
    }
   });
-  out.push([]);if(rows>=400)break;
+  out.push([]);
  }
  return trimPieces(joinPieces(out,'\n'));
 }
@@ -1876,6 +2034,20 @@ function encodeTxt(s,t){
 
 /* ---------- Upload / convert / download ---------- */
 const extOf=n=>(n.split('.').pop()||'').toLowerCase();
+/* JSZip needs the ZIP container in memory. Refuse inputs that are likely to exhaust a phone rather
+   than failing halfway through a conversion; the expanded limit covers XML parts read by the app. */
+const MAX_OFFICE_INPUT=128*1024*1024,MAX_OFFICE_EXPANDED=512*1024*1024,MAX_OFFICE_PART=64*1024*1024;
+function officeTooLarge(){const e=new Error('This Office file is too large for this device.');e.code='too-large';return e}
+async function loadOfficeZip(buf){
+ const size=buf&&(buf.byteLength??buf.length??buf.size)||0;if(size>MAX_OFFICE_INPUT)throw officeTooLarge();
+ const z=await JSZip.loadAsync(buf);let expanded=0;
+ for(const [n,file] of Object.entries(z.files)){
+  if(file.dir)continue; /* media is read again when the ZIP is generated, so count it too */
+  const bytes=file._data&&file._data.uncompressedSize||0;expanded+=bytes;
+  if(bytes>MAX_OFFICE_PART||expanded>MAX_OFFICE_EXPANDED)throw officeTooLarge();
+ }
+ return z;
+}
 /* dry: only record the words, without writing a file */
 async function convertFile(buf,ext,f,t,dry){
  if(TXTX.includes(ext)){
@@ -1885,11 +2057,11 @@ async function convertFile(buf,ext,f,t,dry){
   return{blob:new Blob([r.data],{type:MIME[ext]}),n:null,enc:r.enc};
  }
  if(typeof JSZip==='undefined')await loadJSZip();
- const z=await JSZip.loadAsync(buf);
+ const z=await loadOfficeZip(buf);
  const n=await share(0,dry?1:.8,()=>(ext==='docx'?procDocx:ext==='xlsx'?procXlsx:procPptx)(z,f,t,dry));
  return{blob:dry?null:await share(.8,1,()=>zipped(z,MIME[ext])),n};
 }
-const why=e=>/memory|allocation|invalid (string|array) length/i.test(e&&e.message)?' The file is too large for this device.':'';
+const why=e=>e&&e.code==='too-large'?' Choose a smaller file; large Office files need more memory than this device can safely use.':/memory|allocation|invalid (string|array) length/i.test(e&&e.message)?' The file is too large for this device.':'';
 async function openFile(f,isPaste){
  if(busy())return;
  const ext=extOf(f.name);
@@ -1899,19 +2071,19 @@ async function openFile(f,isPaste){
   if(!['docx','xlsx','pptx'].concat(TXTX).includes(ext))throw new Error('type');
   const auto=$('autodet').checked;
   const {buf,text,runs,det,info}=await runJob('Opening '+f.name+'…',async()=>{
+   if(!TXTX.includes(ext)&&f.size>MAX_OFFICE_INPUT)throw officeTooLarge();
    const buf=await f.arrayBuffer();let text='',runs=null,det=null,info='';
    const detect=async lines=>{if(auto)try{det=await detectFonts(buf,ext,lines)}catch(e){if(e===CANCELLED)throw e}};
    if(TXTX.includes(ext)){text=decodeTxt(buf);await detect()}
    else{
     if(typeof JSZip==='undefined')await loadJSZip();
-    const z=await JSZip.loadAsync(buf);
+    const z=await loadOfficeZip(buf);
     if(ext==='docx'){ /* detection reads the whole body, so it collects the preview on the way */
      const lines=[];await detect(lines);
      if(!det){lines.length=0;await previewDocx(z,lines)}
      runs=joinPieces(lines,'\n');
     }else{
      runs=await share(0,.5,()=>ext==='xlsx'?previewXlsx(z):previewPptx(z));
-     if(ext==='xlsx'&&textOf(runs).split('\n').length>=400)info=' Preview shows the first rows only; Saving converts the whole workbook.';
      await share(.5,1,()=>detect());
     }
     for(const p of runs)p.s=p.s.replace(/\r\n?/g,'\n'); /* as the input box will have them */
@@ -1925,7 +2097,7 @@ async function openFile(f,isPaste){
   [pieces,restPieces]=runs?cutPieces(runs,end):[null,null];
   $('in').value=text.slice(0,end);$('in').readOnly=!!docRest;
   run();
-  const part=!docRest?'':ext==='xlsx'?' The boxes show only the first part.':' The boxes show only the first part of this large file; Copy and Save .txt include all of it.';
+  const part=!docRest?'':' The boxes show only the first part of this large file; Copy and Save .txt include all of it.';
   $('st').textContent=isPaste?'Loaded the pasted text. '+(dm?dm+' ':'')+'The text is very long, so the boxes show only the first part. Copy, Save as Word and Save .txt include all of it.'
    :'Loaded '+f.name+'. '+(dm?dm+' ':'')+'Press Save converted to convert the whole file; its layout, breaks and formatting are kept.'+part+info;
  }catch(err){
@@ -1979,7 +2151,7 @@ $('dltxt').onclick=async()=>{
 };
 
 /* Saved fixes & rules */
-const msg=m=>{$('fxmsg').textContent=m};
+const msg=m=>{$('fxmsg').textContent=persistenceError||m};
 function renderFixes(){const b=$('fixlist');b.innerHTML='';
  const add=(label,del)=>{const r=document.createElement('div');r.className='fx';const sp=document.createElement('span');sp.textContent=label;const x=document.createElement('button');x.textContent='\u00d7';x.title='Delete';x.onclick=()=>{del();saveFx();redraw()};r.append(sp,x);b.append(r)};
  Object.keys(fx).slice(0,300).forEach(k=>{const i=k.indexOf('|'),d=k.slice(0,i),w=k.slice(i+1);add('['+d.replace('>','\u2192')+'] '+w+'  \u2192  '+fx[k],()=>delete fx[k])});
@@ -2038,7 +2210,7 @@ async function detectFonts(buf,ext,lines){
  const m=new Map();let generic=false;
  if(TXTX.includes(ext)){textDetect(decodeTxt(buf),m);generic=true}
  else{
-  const z=await JSZip.loadAsync(buf);
+  const z=await loadOfficeZip(buf);
   if(ext==='docx'){
    const info=await parseStyleFonts(z);
    await eachPart(await z.file('word/document.xml').async('string'),'body',d=>{
@@ -2085,11 +2257,11 @@ function applyDetect(det){
  if(!det.key)return 'No Nepali text or font found, so From was left as it is.';
  let from=det.key;
  if(det.generic&&from!=='uni'&&LEG.includes(fromS.value))from=fromS.value;
- const was=fromS.value;fromS.value=from;
- /* From and To already both set to this: a font or size change, so leave To alone */
- if(toS.value===from&&was!==from)toS.value=from==='uni'?'pre':'uni';
+ fromS.value=from;
+ /* Detection chooses the source font only. Never silently reverse the user's target. */
  const nm=n=>n==='uni'?'Unicode':NM[n];
  let msg='Detected '+nm(det.key)+' ('+det.pct+'% of the Nepali text); From set to '+nm(from)+'.';
+ if(fromS.value===toS.value)msg+=' From and To are the same; choose a different To to convert.';
  if(det.second&&det.second[1]>=15)msg+=' It also contains '+nm(det.second[0])+' ('+det.second[1]+'%), which will be left alone or mis-converted: check the result.';
  return msg;
 }
@@ -2169,11 +2341,12 @@ function spell(out,t){
 
 /* ---------- Original-vs-converted report ---------- */
 let REC=null,REC_N=1,lastReport=null,WM=null,WMkey='';
+const REC_LIMIT=60000;
 function convTok(w,f,t){
  if(WMkey!==NL(t)+fxVer){WM=wordMap(t);WMkey=NL(t)+fxVer}
  let r=convTok0(w,f,t);
  if(fx[fk(f,t,w)]===undefined)r=fixWords(r,t,WM);
- if(REC){const e=REC.get(w);if(e)e.n+=REC_N;else if(REC.size<60000)REC.set(w,{o:r,n:REC_N})}
+ if(REC){const e=REC.get(w);if(e)e.n+=REC_N;else if(REC.size<REC_LIMIT)REC.set(w,{o:r,n:REC_N});else{REC.truncated=true;REC.omitted=(REC.omitted||0)+REC_N}}
  return r;
 }
 async function makeReport(rec,f,t,name){
@@ -2186,14 +2359,14 @@ async function makeReport(rec,f,t,name){
  }
  const rank=r=>r.an.length?0:r.sp?1:r.kept?3:2;
  rows.sort((a,b)=>rank(a)-rank(b)||b.n-a.n);
- lastReport={f,t,name,rows,total};renderReport();
+ lastReport={f,t,name,rows,total,incomplete:!!rec.truncated,omitted:rec.omitted||0};renderReport();
 }
 const rnote=r=>r.an.map(a=>a.m).concat(r.sp?['Spelling: '+r.sp.from+' → '+r.sp.word]:[]).join('; ');
 function renderReport(){
  const R=lastReport,box=$('rpbox');
  if(!R){box.innerHTML='';return}
  const conv_=R.rows.filter(r=>!r.kept).length,kept=R.rows.filter(r=>r.kept).length,fl=R.rows.filter(r=>r.an.length).length,sp=R.rows.filter(r=>r.sp).length;
- $('rpsum').textContent=R.name+' · '+NM[R.f]+' → '+NM[R.t]+' · '+R.total.toLocaleString()+' word(s), '+R.rows.length.toLocaleString()+' unique: '+conv_+' converted, '+kept+' kept as typed, '+fl+' flagged, '+sp+' spelling suggestion(s)';
+ $('rpsum').textContent=R.name+' · '+NM[R.f]+' → '+NM[R.t]+' · '+R.total.toLocaleString()+' word(s), '+R.rows.length.toLocaleString()+' unique: '+conv_+' converted, '+kept+' kept as typed, '+fl+' flagged, '+sp+' spelling suggestion(s)'+(R.incomplete?' — incomplete report: only the first 60,000 unique words are included'+(R.omitted?' ('+R.omitted.toLocaleString()+' occurrence(s) omitted)':'')+'.':'');
  const flt=$('rpf').value;
  let rows=R.rows.filter(r=>flt==='all'||(flt==='conv'&&!r.kept)||(flt==='kept'&&r.kept)||(flt==='flag'&&(r.an.length||r.sp)));
  const shown=rows.slice(0,500);
@@ -2204,9 +2377,11 @@ function renderReport(){
  if(!rows.length)h='<p class="st">Nothing to show for this filter.</p>';
  box.innerHTML=h;
 }
-const csvCell=s=>{s=String(s==null?'':s);return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+const spreadsheetCell=s=>{s=String(s==null?'':s);return /^\s*[=+\-@]|^[\t\r\n]/.test(s)?"'"+s:s};
+const csvCell=s=>{s=spreadsheetCell(s);return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
 function reportCsv(){
  const R=lastReport;const L=['Original,Converted,Count,Status,Checks,Spelling suggestion'];
+ if(R.incomplete)L.push(['','','','incomplete report: only the first 60,000 unique words are included'+(R.omitted?' ('+R.omitted+' occurrence(s) omitted)':''),'',''].map(csvCell).join(','));
  for(const r of R.rows)L.push([r.w,r.kept?'':r.o,r.n,r.kept?'Kept':'Converted',r.an.map(a=>a.m).join('; '),r.sp?r.sp.word:''].map(csvCell).join(','));
  return L.join('\r\n');
 }
@@ -2233,8 +2408,9 @@ $('rpcsv').onclick=async()=>{
 };
 $('rpcopy').onclick=async()=>{
  if(!lastReport){$('rpsum').textContent='Build the report first.';return}
- const txt=lastReport.rows.map(r=>[r.w,r.kept?'':r.o,r.n,rnote(r)].join('\t')).join('\n');
- try{await copyText('Original\tConverted\tCount\tNotes\n'+txt);$('rpsum').textContent='Report copied.'}catch(e){$('rpsum').textContent='Copy is not available here; use the CSV.'}
+ const txt=lastReport.rows.map(r=>[r.w,r.kept?'':r.o,r.n,rnote(r)].map(spreadsheetCell).join('\t')).join('\n');
+ const incomplete=lastReport.incomplete?'\n# incomplete report: only the first 60,000 unique words are included'+(lastReport.omitted?' ('+lastReport.omitted+' occurrence(s) omitted)':'')+'.':'';
+ try{await copyText('Original\tConverted\tCount\tNotes\n'+txt+incomplete);$('rpsum').textContent='Report copied.'}catch(e){$('rpsum').textContent='Copy is not available here; use the CSV.'}
 };
 
 /* ---------- Built-in rule check ---------- */
