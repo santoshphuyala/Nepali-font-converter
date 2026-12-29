@@ -5,7 +5,7 @@ import android.content.ContentResolver;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.util.Base64;
+import java.util.Base64;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -121,7 +121,7 @@ public class SaveAsPlugin extends Plugin {
         try {
             /* Decode directly to the unique file; do not keep a second, large byte array in memory. */
             ByteArrayInputStream encoded = new ByteArrayInputStream(data.getBytes(StandardCharsets.US_ASCII));
-            try (InputStream in = new Base64.InputStream(encoded, Base64.DEFAULT);
+            try (InputStream in = Base64.getMimeDecoder().wrap(encoded);
                  OutputStream out = new FileOutputStream(temporary)) {
                 copy(in, out);
             }
