@@ -14,11 +14,9 @@
 # =====================================================================
 name: Build & Sign
 
+# Build apps is this repository's canonical push/tag build. Keep the universal
+# workflow manual so it cannot race those builds or publish a second release.
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
-    paths-ignore: ['**.md', 'docs/**', 'LICENSE', '.gitignore']
   workflow_dispatch:
 
 permissions:
@@ -298,7 +296,18 @@ jobs:
             else                             { $pm = 'npm'; npm install }
             if ($LASTEXITCODE -ne 0) { exit 1 }
             $pkg = Get-Content package.json -Raw | ConvertFrom-Json
-            if ($pkg.scripts -and $pkg.scripts.tauri) { & $pm run tauri build } else { npx --yes @tauri-apps/cli build }
+            $scripts = if ($pkg.scripts) { $pkg.scripts.PSObject.Properties.Name } else { @() }
+            if ($scripts -contains 'desktop:build') {
+              & $pm run desktop:build
+            } elseif ($scripts -contains 'tauri') {
+              & $pm run tauri build
+            } else {
+              $hasCli = ($pkg.devDependencies -and ($pkg.devDependencies.PSObject.Properties.Name -contains '@tauri-apps/cli')) -or
+                        ($pkg.dependencies -and ($pkg.dependencies.PSObject.Properties.Name -contains '@tauri-apps/cli'))
+              if (-not $hasCli) { throw 'Add a Tauri build script or a local @tauri-apps/cli dependency; refusing to download an unpinned CLI.' }
+              if ($pm -eq 'npm') { & $pm exec -- tauri build } else { & $pm exec tauri build }
+            }
+            if ($LASTEXITCODE -ne 0) { exit 1 }
           } else {
             $v1 = Select-String -Path src-tauri/Cargo.toml -Pattern '^\s*tauri\s*=\s*(\{[^}]*version\s*=\s*)?"[\^~=]?1\.' -Quiet
             if ($v1) { cargo install tauri-cli --version "^1" --locked } else { cargo install tauri-cli --version "^2" --locked }
